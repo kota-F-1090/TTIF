@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Node
+node_modules/
+frontend/dist/
+*.tsbuildinfo
+
+# ローカルデータ（DBは通常 %LOCALAPPDATA%\TTIF に置くが、念のため）
+*.db
+*.db-wal
+*.db-shm
+.env
+
+# エディタ・OS
+.vscode/
+.claude/
+.DS_Store
+Thumbs.db

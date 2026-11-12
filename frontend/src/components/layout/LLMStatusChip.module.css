@@ -1,0 +1,45 @@
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: var(--r-full);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  max-width: 100%;
+  background: var(--gray-100);
+  color: var(--text-soft);
+}
+.label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.ok .dot {
+  background: var(--success);
+  box-shadow: 0 0 0 3px var(--success-bg);
+}
+.warn {
+  background: var(--warning-bg);
+  color: #94621c;
+}
+.warn .dot {
+  background: var(--warning);
+}
+.ng {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.ng .dot {
+  background: var(--danger);
+}
+.compact {
+  padding: 5px 10px;
+}

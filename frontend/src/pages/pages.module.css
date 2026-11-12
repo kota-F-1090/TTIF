@@ -1,0 +1,102 @@
+/* 複数の画面で使うレイアウト */
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.grid {
+  display: grid;
+  gap: var(--sp-4);
+  grid-template-columns: 1fr;
+}
+@media (min-width: 720px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .span2 {
+    grid-column: span 2;
+  }
+}
+@media (min-width: 1100px) {
+  .grid3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .grid3 .span2 {
+    grid-column: span 2;
+  }
+  .grid3 .span3 {
+    grid-column: span 3;
+  }
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+.between {
+  justify-content: space-between;
+}
+
+.bigNumber {
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+}
+.unitText {
+  font-size: var(--fs-md);
+  font-weight: 500;
+  color: var(--muted);
+  margin-left: 4px;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.listItem {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3) 0;
+  border-bottom: 1px solid var(--gray-100);
+}
+.listItem:last-child {
+  border-bottom: none;
+}
+
+.segmented {
+  display: inline-flex;
+  padding: 4px;
+  border-radius: var(--r-full);
+  background: var(--gray-100);
+  gap: 2px;
+}
+.segment {
+  border: none;
+  background: transparent;
+  padding: 6px 16px;
+  border-radius: var(--r-full);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--text-soft);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.segmentActive {
+  background: var(--surface);
+  color: var(--pink-700);
+  box-shadow: var(--shadow-sm);
+}
+
+.hero {
+  background: var(--gradient-soft);
+  border-color: var(--pink-100);
+}

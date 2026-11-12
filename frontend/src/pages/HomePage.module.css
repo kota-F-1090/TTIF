@@ -1,0 +1,38 @@
+.askForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.askInput {
+  min-height: 72px;
+  border-color: var(--pink-100);
+}
+.askActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+}
+
+.meter {
+  flex: 1;
+  min-width: 60px;
+  height: 8px;
+  border-radius: var(--r-full);
+  background: var(--gray-100);
+  overflow: hidden;
+}
+.meterFill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--gradient);
+  transition: width 0.4s var(--ease);
+}
+.meterLabel {
+  width: 48px;
+  text-align: right;
+  font-size: var(--fs-sm);
+  color: var(--text-soft);
+  font-variant-numeric: tabular-nums;
+}
