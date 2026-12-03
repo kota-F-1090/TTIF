@@ -41,3 +41,13 @@ export const SELF_RATING_LABEL: Record<SelfRating, string> = {
 }
 
 export const SUBJECT_COLORS: SubjectColor[] = ['pink', 'lavender', 'mint', 'sky', 'peach', 'lemon']
+
+/** 色の名前（読み上げ用） */
+export const SUBJECT_COLOR_LABEL: Record<SubjectColor, string> = {
+  pink: 'ピンク',
+  lavender: 'ラベンダー',
+  mint: 'ミント',
+  sky: '水色',
+  peach: 'ピーチ',
+  lemon: 'レモン',
+}

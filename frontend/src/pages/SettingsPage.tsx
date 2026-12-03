@@ -5,7 +5,14 @@
 import { useEffect, useState } from 'react'
 import { errorMessage } from '../api/client'
 import { subjectsApi, systemApi } from '../api/endpoints'
-import { SELF_RATING_LABEL, SUBJECT_COLORS, type SelfRating, type Subject, type SubjectColor } from '../api/types'
+import {
+  SELF_RATING_LABEL,
+  SUBJECT_COLOR_LABEL,
+  SUBJECT_COLORS,
+  type SelfRating,
+  type Subject,
+  type SubjectColor,
+} from '../api/types'
 import { BookIcon, ChevronDownIcon, PlusIcon, SparkleIcon, TrashIcon } from '../components/icons'
 import { Button, Card, EmptyState, Loading, Notice, PageHeader, SubjectBadge } from '../components/ui'
 import { useAsync } from '../hooks/useAsync'
@@ -111,7 +118,9 @@ function AISection() {
       }
     >
       {loading && !status && <Loading />}
-      {!loading && !status && <Notice tone="error">TTIF のサーバーに接続できません。backend を起動してください。</Notice>}
+      {!loading && !status && (
+        <Notice tone="error">TTIF のサーバーに接続できません。backend を起動してください。</Notice>
+      )}
       {status && (
         <div className={s.stack}>
           {!status.connected && <Notice tone="error">{status.error}</Notice>}
@@ -135,7 +144,7 @@ function AISection() {
                 <ModelSelect
                   id="eval-model"
                   label="正誤判定のモデル（先生・添削モード）"
-                  help="おすすめ：gemma3:4b（例題10問で7問正解。qwen3:4b は6問で、正しい内容を誤りとすることがあった）"
+                  help="おすすめ：qwen3.5:4b（例題12問で11問正解。gemma3:4b は8問で、誤りを正しいと判定することがあった）"
                   value={evalModel}
                   models={status.models}
                   onChange={setEvalModel}
@@ -217,7 +226,7 @@ function SubjectsSection() {
               type="button"
               role="radio"
               aria-checked={color === c}
-              aria-label={c}
+              aria-label={SUBJECT_COLOR_LABEL[c]}
               className={`${st.swatch} ${color === c ? st.swatchActive : ''}`}
               style={{ background: `var(--subject-${c})`, borderColor: `var(--subject-${c}-fg)` }}
               onClick={() => setColor(c)}
@@ -246,7 +255,11 @@ function SubjectsSection() {
           </Notice>
         )}
         {subjects && subjects.length === 0 && (
-          <EmptyState icon={<BookIcon />} title="教科がまだありません" text="上の欄から、勉強している教科を追加しましょう。" />
+          <EmptyState
+            icon={<BookIcon />}
+            title="教科がまだありません"
+            text="上の欄から、勉強している教科を追加しましょう。"
+          />
         )}
         {subjects?.map((sub) => (
           <SubjectRow
@@ -321,7 +334,11 @@ function SubjectRow({
           </span>
           <ChevronDownIcon size={16} className={st.chevron} />
         </button>
-        <RatingPicker value={subject.self_rating} onChange={(r) => void setRating(r)} label={`${subject.name}の得意・苦手`} />
+        <RatingPicker
+          value={subject.self_rating}
+          onChange={(r) => void setRating(r)}
+          label={`${subject.name}の得意・苦手`}
+        />
         <Button variant="danger" size="icon" onClick={onRemove} aria-label={`${subject.name}を削除`}>
           <TrashIcon size={16} />
         </Button>
@@ -329,11 +346,18 @@ function SubjectRow({
 
       {open && (
         <div className={st.units}>
-          {subject.units.length === 0 && <p className={st.help}>単元を追加すると、AIが単元ごとに理解度を記録します。</p>}
+          {subject.units.length === 0 && (
+            <p className={st.help}>単元を追加すると、AIが単元ごとに理解度を記録します。</p>
+          )}
           {subject.units.map((u) => (
             <div key={u.id} className={st.unit}>
               <span className={st.unitName}>{u.name}</span>
-              <RatingPicker value={u.self_rating} onChange={(r) => void setUnitRating(u.id, r)} label={`${u.name}の得意・苦手`} small />
+              <RatingPicker
+                value={u.self_rating}
+                onChange={(r) => void setUnitRating(u.id, r)}
+                label={`${u.name}の得意・苦手`}
+                small
+              />
               <Button variant="danger" size="icon" onClick={() => void removeUnit(u.id)} aria-label={`${u.name}を削除`}>
                 <TrashIcon size={15} />
               </Button>

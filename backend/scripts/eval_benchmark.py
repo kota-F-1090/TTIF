@@ -1,6 +1,6 @@
 """正誤判定の精度を本物のモデルで確かめるスクリプト（開発用）。
 
-  .venv\\Scripts\\python.exe -m scripts.eval_benchmark qwen3:4b gemma3:4b
+  .venv\\Scripts\\python.exe -m scripts.eval_benchmark qwen3.5:4b gemma3:4b
 
 正解（expected）と AI の判定を比べ、何件当たったかを表示する。
 プロンプトやモデルを変えたときに、品質が下がっていないかを確認するのに使う。
@@ -25,6 +25,9 @@ CASES = [
     ("英語", "三単現", "主語が三人称単数で現在のとき、動詞に s をつけます。例えば He play tennis. となります。", True, "plays"),
     ("社会", "政治", "日本の国会は、衆議院と参議院の二院制です。", False, ""),
     ("理科", "細胞", "植物の細胞には細胞壁と葉緑体があり、動物の細胞にも細胞壁があります。", True, "細胞壁"),
+    # STEP 5 の確認で、誤りを「正しい」と判定してしまった例
+    ("数学", "二次関数", "y=a(x-p)^2+q のグラフは頂点が (p, q) の放物線です。a が正なら上に凸で、頂点で最大値をとります。", True, "下に凸"),
+    ("英語", "関係代名詞", "先行詞が人のときは who、物のときは which を使います。", False, ""),
 ]
 
 
@@ -58,7 +61,7 @@ async def run(model: str) -> None:
 
 
 async def main() -> None:
-    for model in sys.argv[1:] or ["qwen3:4b"]:
+    for model in sys.argv[1:] or ["qwen3.5:4b"]:
         await run(model)
 
 

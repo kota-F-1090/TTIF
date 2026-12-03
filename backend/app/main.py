@@ -8,7 +8,7 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -39,6 +39,9 @@ if FRONTEND_DIST.exists():
 
     @app.get("/{path:path}", include_in_schema=False)
     def spa(path: str):
+        # 存在しない API は画面のHTMLではなく 404 を返す（呼び出し側がエラーに気づけるように）
+        if path == "api" or path.startswith("api/"):
+            raise HTTPException(status_code=404, detail="Not Found")
         # React Router の画面（/tutor など）を直接開いても index.html を返す
         file = FRONTEND_DIST / path
         if path and file.is_file() and FRONTEND_DIST in file.resolve().parents:

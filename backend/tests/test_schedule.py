@@ -172,7 +172,10 @@ def test_create_exam_builds_plan_and_links_units(client, today, subjects):
     assert all(t["detail"] and t["detail_source"] == "template" for t in exam["tasks"])
 
     # 範囲の行は教科の単元と結びつく（既存の「二次関数」はそのまま、新しいものは単元として登録）
-    units = {u["name"]: u["id"] for u in client.get("/api/subjects").json()[0]["units"]}
+    subject_list = client.get("/api/subjects").json()
+    # テストで選んだ「苦手」が教科の自己評価にも反映される
+    assert subject_list[0]["self_rating"] == "weak"
+    units = {u["name"]: u["id"] for u in subject_list[0]["units"]}
     assert set(units) == {"二次関数", "三角比"}
     items = exam["subjects"][0]["items"]
     assert [i["unit_id"] for i in items] == [units["二次関数"], units["三角比"]]

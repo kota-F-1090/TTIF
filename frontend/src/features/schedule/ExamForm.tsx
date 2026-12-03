@@ -35,7 +35,10 @@ export function ExamForm({
   // 教科ごとの入力。範囲の初期値は登録済みの単元
   const [rows, setRows] = useState<Record<number, Row>>(() =>
     Object.fromEntries(
-      subjects.map((s) => [s.id, { selected: false, rating: s.self_rating, scope: s.units.map((u) => u.name).join('\n') }]),
+      subjects.map((s) => [
+        s.id,
+        { selected: false, rating: s.self_rating, scope: s.units.map((u) => u.name).join('\n') },
+      ]),
     ),
   )
   const [saving, setSaving] = useState(false)
@@ -176,7 +179,7 @@ export function ExamForm({
                     <textarea
                       className="textarea"
                       rows={4}
-                      placeholder={'範囲を1行に1単元ずつ（例）\n二次関数\n三角比'}
+                      placeholder={`${s.name}の範囲を、1行に1単元ずつ書く\n（教科書の章や単元の名前）`}
                       value={row.scope}
                       onChange={(e) => update(s.id, { scope: e.target.value })}
                       aria-label={`${s.name}の範囲`}

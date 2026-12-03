@@ -11,7 +11,7 @@
 |---|---|
 | フロントエンド | React + Vite + TypeScript |
 | バックエンド | FastAPI（Python 3.11）+ SQLite |
-| LLM | Ollama / 標準モデル `gemma3:4b`（設定で変更可） |
+| LLM | Ollama / 会話・解説は`gemma3:4b`、正誤判定は`qwen3.5:4b`（どちらも設定で変更可。判定精度の比較は`scripts/eval_benchmark.py`） |
 | 計画生成 | アルゴリズム（時間配分）＋AI（学習内容の文章） |
 | DBの場所 | `%LOCALAPPDATA%\TTIF\ttif.db`（OneDriveの外） |
 | スマホ利用 | 標準はPCからのみ接続（127.0.0.1）。起動オプション`--lan`で同じWi-Fiにも公開 |
@@ -215,7 +215,7 @@ LLMは記憶を持たないため、毎回、次の材料を組み立てて渡�
 sequenceDiagram
   participant U as ユーザー
   participant API as FastAPI
-  participant J as 判定モデル（設定で選択）
+  participant J as 判定モデル（qwen3.5:4b）
   participant W as 解説モデル（gemma3:4b）
   participant DB as SQLite
   U->>API: 「◯◯とは〜です」と説明
@@ -302,11 +302,13 @@ sequenceDiagram
 
 | メソッド | パス | 用途 |
 |---|---|---|
-| GET/POST/PATCH/DELETE | `/api/subjects`, `/api/subjects/{id}/units` | 教科・単元の管理 |
+| GET/POST/PATCH/DELETE | `/api/subjects`, `/api/subjects/{id}` | 教科の管理 |
+| POST/PATCH/DELETE | `/api/subjects/{id}/units`, `/api/units/{id}` | 単元の管理 |
 | GET/POST | `/api/conversations` | 会話の一覧と作成（教科・モードで絞り込み） |
-| GET/DELETE | `/api/conversations/{id}` | 会話の履歴取得と削除 |
+| GET/PATCH/DELETE | `/api/conversations/{id}` | 会話の履歴取得・名前の変更・削除 |
 | POST | `/api/conversations/{id}/messages` | 発言してAIの返答をストリーミングで受け取る |
-| GET | `/api/learner/profile` | 単元ごとの理解度と苦手分野 |
+| GET | `/api/learner/summary` | 単元ごとの理解度と苦手分野のまとめ |
+| GET/PATCH | `/api/weak-points`, `/api/weak-points/{id}` | 苦手分野の一覧と状態の変更（解決済みにするなど） |
 | GET/POST | `/api/exams` | テストの一覧と登録（登録と同時に計画を作る） |
 | GET/PATCH/DELETE | `/api/exams/{id}` | テストと計画の取得・変更（日程や時間を変えると組み直す）・削除 |
 | POST | `/api/exams/{id}/replan` | 計画の自動修正 |
@@ -317,8 +319,10 @@ sequenceDiagram
 | DELETE | `/api/study-sessions/{id}` | 記録の削除（予定に足した時間も戻す） |
 | GET | `/api/stats/summary` | 今日・今週・連続日数・合計 |
 | GET | `/api/stats/daily?days=14`, `/api/stats/weekly?weeks=8`, `/api/stats/subjects?days=30` | 日別・週別・教科別の集計 |
-| GET | `/api/home` | ホーム画面用のまとめ |
-| GET/PUT | `/api/settings`, GET `/api/llm/health` | モデル設定とOllamaの接続確認 |
+| GET/PUT | `/api/settings`, GET `/api/llm/status` | モデル設定とOllamaの接続確認 |
+| GET | `/api/health` | サーバーとDBの動作確認 |
+
+ホーム画面は専用のAPIを作らず、`/api/plan-tasks`・`/api/exams`・`/api/stats/summary`などを組み合わせて表示する。
 
 ---
 

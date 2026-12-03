@@ -52,6 +52,8 @@ def add_exam_subject(db: Session, exam: Exam, subject: Subject, self_rating: str
         titles = [u.name for u in subject.units][:MAX_SCOPE_LINES] or [f"{subject.name}の範囲全体"]
     es = ExamSubject(subject_id=subject.id, self_rating=self_rating, scope_text="\n".join(titles))
     exam.subjects.append(es)
+    # テスト登録で選んだ得意・苦手を、教科の自己評価にも反映する（ホームやAI先生と食い違わないように）
+    subject.self_rating = self_rating
     for i, title in enumerate(titles):
         unit = _unit_for(db, subject, title)
         es.items.append(ScopeItem(unit_id=unit.id, title=title, order=i))

@@ -6,7 +6,9 @@
 ## 必要なもの
 - Python 3.11 以上
 - Node.js 20 以上
-- [Ollama](https://ollama.com/)（モデル `gemma3:4b` を推奨：`ollama pull gemma3:4b`）
+- [Ollama](https://ollama.com/) と2つのモデル
+  - 会話・解説用：`ollama pull gemma3:4b`
+  - 正誤判定用（先生・添削モード）：`ollama pull qwen3.5:4b`（ない場合は会話用のモデルで判定する）
 
 ## はじめての準備
 ```powershell

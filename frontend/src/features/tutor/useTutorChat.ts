@@ -69,12 +69,13 @@ export function useTutorChat(onTurnComplete?: () => void) {
       const controller = new AbortController()
       abortRef.current = controller
       let ok = true
+      let createdId: number | null = null // この送信で新しく作った会話
 
       try {
         let id = conversationId
         if (id === null) {
           const created = await tutorApi.create({ mode: body.mode, subject_id: body.subject_id, unit_id: body.unit_id })
-          id = created.id
+          id = createdId = created.id
           setConversationId(id)
           onTurnComplete?.() // 履歴の一覧にすぐ表示する
         }
@@ -125,6 +126,11 @@ export function useTutorChat(onTurnComplete?: () => void) {
         setError(errorMessage(e))
         setMessages((m) => m.filter((x) => x.id !== pending.id))
       } finally {
+        // 最初の発言が失敗した（Ollamaが動いていないなど）ときは、空の会話を履歴に残さない
+        if (!ok && createdId !== null) {
+          await tutorApi.remove(createdId).catch(() => {})
+          setConversationId(null)
+        }
         setStreamingText(null)
         setLiveEvaluation(null)
         setSending(false)

@@ -255,7 +255,8 @@ export function TutorPage() {
               {llmProblem} <Link to="/settings">設定を確認</Link>
             </Notice>
           )}
-          {chat.error && (
+          {/* 接続の問題と同じ内容なら、エラーを2回並べない */}
+          {chat.error && chat.error !== llmProblem && (
             <Notice tone="error">
               {chat.error}{' '}
               <button className={t.linkBtn} onClick={() => chat.setError(null)}>
