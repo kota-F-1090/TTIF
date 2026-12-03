@@ -6,6 +6,7 @@
  */
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { ChartIcon, ChatIcon, CalendarIcon, HomeIcon, SettingsIcon, TimerIcon } from '../icons'
+import { MiniTimer } from '../../features/timer/MiniTimer'
 import { LLMStatusChip } from './LLMStatusChip'
 import s from './AppLayout.module.css'
 
@@ -38,13 +39,19 @@ export function AppLayout() {
         <Logo />
         <nav className={s.sideNav} aria-label="メインメニュー">
           {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
-            <NavLink key={to} to={to} end={end} className={({ isActive }) => `${s.sideLink} ${isActive ? s.active : ''}`}>
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              className={({ isActive }) => `${s.sideLink} ${isActive ? s.active : ''}`}
+            >
               <Icon size={20} />
               {label}
             </NavLink>
           ))}
         </nav>
         <div className={s.sideFooter}>
+          <MiniTimer />
           <LLMStatusChip />
           <NavLink to="/settings" className={({ isActive }) => `${s.sideLink} ${isActive ? s.active : ''}`}>
             <SettingsIcon size={20} />
@@ -57,6 +64,7 @@ export function AppLayout() {
       <header className={s.mobileHeader}>
         <Logo />
         <div className={s.mobileHeaderRight}>
+          <MiniTimer />
           <LLMStatusChip compact />
           <NavLink to="/settings" className={s.iconLink} aria-label="設定">
             <SettingsIcon size={20} />

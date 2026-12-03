@@ -1,0 +1,38 @@
+.mini {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--r-full);
+  background: var(--gradient);
+  color: #fff;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: var(--shadow-sm);
+}
+.time {
+  font-variant-numeric: tabular-nums;
+}
+.state {
+  font-size: 11px;
+  font-weight: 500;
+}
+.paused {
+  background: var(--lav-400);
+}
+.alert {
+  background: var(--warning);
+  animation: pulse 1.6s ease-in-out infinite;
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.75;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .alert {
+    animation: none;
+  }
+}

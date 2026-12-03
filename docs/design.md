@@ -65,13 +65,13 @@ TTIF/
 │  │  ├─ db.py                 # DB接続
 │  │  ├─ models/               # テーブル定義（SQLAlchemy）
 │  │  ├─ schemas/              # APIの入出力の型（Pydantic）
-│  │  ├─ routers/              # tutor / schedule / timer / stats / subjects / settings
+│  │  ├─ routers/              # tutor / schedule / study（タイマーの記録と集計） / subjects / settings
 │  │  ├─ services/
 │  │  │  ├─ llm/               # LLMClient（抽象）・OllamaClient・出力フィルタ
 │  │  │  ├─ tutor/             # モード定義・文脈組み立て・評価・記憶
 │  │  │  ├─ learner/           # 理解度・苦手分野の更新
 │  │  │  ├─ schedule/          # 計画アルゴリズム・AIによる内容記述
-│  │  │  ├─ stats/             # 勉強時間の集計
+│  │  │  ├─ study/             # 勉強時間の集計（stats.py）
 │  │  │  └─ retrieval/         # Retriever抽象（今は空実装、将来RAG）
 │  │  └─ prompts/              # プロンプト本文（.md）。コードから分離
 │  └─ tests/
@@ -149,7 +149,7 @@ erDiagram
 | `exam_subjects` | id, exam_id, subject_id, scope_text, self_rating | テストごとの教科・範囲・理解度 |
 | `scope_items` | id, exam_subject_id, unit_id, title, order | 範囲を単元ごとに分けたもの（計画の最小単位） |
 | `plan_tasks` | id, exam_id, date, subject_id, scope_item_id, kind, title, detail, planned_minutes, actual_minutes, status | 日ごとの予定。kind = 学習 / 演習 / 復習 / 直前復習 |
-| `study_sessions` | id, subject_id, plan_task_id, started_at, ended_at, planned_seconds, actual_seconds | タイマーの記録 |
+| `study_sessions` | id, subject_id, plan_task_id, started_at, ended_at, study_date, planned_seconds, actual_seconds, task_minutes_added | タイマーの記録。`study_date`は開始時刻を端末の日付にしたもの（集計用）。`task_minutes_added`は予定に足した分数（記録を消すときに引き戻す） |
 | `settings` | key, value | モデル名など |
 
 **設計のポイント**
@@ -262,7 +262,7 @@ sequenceDiagram
 - 過去の日の未完了の予定は「繰り越し」にして、その単元の残り時間を今日以降に組み直す。画面には「終わっていない予定が◯件あります」と表示し、ボタン1つで組み直せる。
 - テスト日・1日の時間を変えたときも、自動で組み直す。
 - 組み直しで消える予定に AI が書いた内容があれば、同じ単元・同じ種類の新しい予定で使い回す（AI を待つ時間を減らすため）。
-- タイマーの記録から、実際に勉強した時間を自動で予定に反映する（タイマーの実装で対応）。
+- タイマーの記録から、実際に勉強した時間を自動で予定に反映する（7章）。
 
 ### 6-4. AIの役割（`services/schedule/content_writer.py`）
 アルゴリズムが決めた「日付・教科・単元・種類・時間・説明レベル・以前のつまずき」を受け取り、AIは「具体的な学習内容」（例：頂点の座標を求める問題を5問解き、計算ミスがないか確認する）だけを1日分ずつJSONで書く。
@@ -274,10 +274,27 @@ sequenceDiagram
 ---
 ## 7. タイマーと学習記録
 
-- **経過時間は開始時刻との差から計算する**。「1秒ごとに1を足す」方式だと、ブラウザのタブが裏に回ったときに処理が間引かれて時間がずれる。開始時刻と一時停止の合計時間を`localStorage`に保存するので、ページを再読み込みしてもタイマーは続く。
-- 設定時間に達したら、ブラウザ通知（Notification API）と音で知らせる。
-- 終了したら`study_sessions`に保存する。予定から開始した場合は、その予定の実績時間にも加算する。
-- 記録画面は、日別（直近14日の棒グラフ）、週別（直近8週）、教科別（円グラフ）で表示する。集計はSQLの`GROUP BY`でサーバー側で行う。グラフにはRechartsを使う。
+### 7-1. タイマー（`features/timer/TimerContext.tsx`）
+- **経過時間は開始時刻との差から計算する**。「1秒ごとに1を足す」方式だと、ブラウザのタブが裏に回ったときに処理が間引かれて時間がずれる。
+  `経過 = 一時停止までの合計 + (今 − 再開した時刻)`。この状態を`localStorage`（`ttif.timer.v1`）に保存するので、再読み込みしてもタイマーは続く。別のタブで操作しても`storage`イベントで揃う。
+- タイマーはアプリ全体で1つ（React の Context）。画面を移っても止まらず、サイドバー（スマホは上部）に**ミニタイマー**が出る。タブのタイトルにも残り時間を表示する。
+- 教科を選び、25／50／60分または好きな分数で始める。一時停止・再開・終了・**5分延長**ができる。
+- 設定時間に達したら、ブラウザ通知（Notification API）と音（Web Audio のチャイム）で1回だけ知らせる。**止めずに超過時間を数え続ける**（キリのいいところまで続けられるように）。
+- 計画の予定カードの「始める」から開くと、教科・予定名・予定時間が入った状態になる。
+
+### 7-2. 記録（`routers/study.py`）
+- 終了すると「記録する／記録しない／まだ続ける」を選ぶ。1分未満は記録できない。
+- 記録は`study_sessions`に保存する。予定から開始した場合は、その予定の実績時間に加算し、「予定を完了にする」を選べば完了にする（予定時間の8割以上やれば最初からチェック）。
+- 記録を削除すると、予定に足した分数も引き戻す。
+- サーバー側でも、実時間が開始〜終了の幅を超えない・12時間以内・未来の時刻でないことを確かめる。
+
+### 7-3. 集計とグラフ（`services/study/stats.py`、`pages/RecordsPage.tsx`）
+- 集計はSQLの`GROUP BY`（日付×教科）でサーバー側で行う。勉強しなかった日・週も0分として返す（グラフに空白の日が出るように）。
+- 記録画面：今日／今週（月曜はじまり）／連続日数／合計のタイル。日別（直近14日）・週別（直近8週）は**教科ごとの積み上げ棒グラフ**。グラフにはRechartsを使う。
+- 教科別は円グラフではなく**横棒**にした。量の比較は角度より長さの方が正確に読めるため。期間は7日／30日／すべて。
+- グラフの色は教科の色に結びつけ（並び順で塗り替えない）、隣どうしが色覚の違いがあっても見分けられることを検証した。淡い色は白地とのコントラストが低いので、凡例・ツールチップ・「表で見る」で教科名と数値も必ず示す。
+- 連続日数は、今日まだ勉強していなくても昨日まで続いていれば途切れない。
+- ホームの「今日の勉強時間」も同じ集計（`/api/stats/summary`）を使う。
 
 ---
 
@@ -296,8 +313,10 @@ sequenceDiagram
 | POST | `/api/exams/{id}/details` | AI が具体的な学習内容を書く（SSE） |
 | GET | `/api/plan-tasks` | 今日（指定日）の予定 |
 | PATCH | `/api/plan-tasks/{id}` | 予定の完了・スキップ |
-| POST | `/api/study-sessions` | タイマーの記録 |
-| GET | `/api/stats/daily`, `/api/stats/weekly`, `/api/stats/subjects` | 集計 |
+| GET/POST | `/api/study-sessions` | タイマーの記録の一覧と保存（予定の実績時間にも加算） |
+| DELETE | `/api/study-sessions/{id}` | 記録の削除（予定に足した時間も戻す） |
+| GET | `/api/stats/summary` | 今日・今週・連続日数・合計 |
+| GET | `/api/stats/daily?days=14`, `/api/stats/weekly?weeks=8`, `/api/stats/subjects?days=30` | 日別・週別・教科別の集計 |
 | GET | `/api/home` | ホーム画面用のまとめ |
 | GET/PUT | `/api/settings`, GET `/api/llm/health` | モデル設定とOllamaの接続確認 |
 
@@ -311,7 +330,7 @@ sequenceDiagram
 | 小テスト・暗記カード | `weak_points`と`units.mastery`から出題対象を選べる。モードの追加は`modes.py`に1件足すだけ |
 | 苦手分野の分析 | `mastery_events`に時系列の履歴が残っている |
 | 教材の読み込み | `retrieval/`に取り込み処理を追加する |
-| 集中モード | タイマーの状態管理（`useTimer`）を拡張する |
+| 集中モード | タイマーの状態管理（`TimerContext`）を拡張する |
 | AIパートナーの性格設定 | 基本方針のプロンプト①を`settings`から差し替えられる構造にしておく |
 
 ---

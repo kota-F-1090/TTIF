@@ -1,11 +1,12 @@
 /**
  * ホーム画面：今日やること・学習状況の概要・AIへの入り口をまとめる。
- * 今日の予定・テストまでの日数は学習スケジュールから取得する。勉強時間はタイマーとつなぐ。
+ * 今日の予定・テストまでの日数は学習スケジュールから、今日の勉強時間はタイマーの記録から取得する。
  */
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { subjectsApi } from '../api/endpoints'
 import { formatDay, formatMinutes, scheduleApi, TASK_KIND_LABEL } from '../api/schedule'
+import { studyApi } from '../api/study'
 import { SELF_RATING_LABEL } from '../api/types'
 import { BookIcon, CalendarIcon, ChatIcon, FlagIcon, SendIcon, TimerIcon } from '../components/icons'
 import { Button, Card, EmptyState, Loading, Notice, PageHeader, SubjectBadge } from '../components/ui'
@@ -27,9 +28,14 @@ export function HomePage() {
   const subjects = useAsync(() => subjectsApi.list(), [])
   const todayTasks = useAsync(() => scheduleApi.todayTasks(), [])
   const exams = useAsync(() => scheduleApi.listExams(), [])
+  const summary = useAsync(() => studyApi.summary(), [])
   const subjectOf = useMemo(() => new Map((subjects.data ?? []).map((x) => [x.id, x])), [subjects.data])
   const now = new Date()
-  const dateLabel = now.toLocaleDateString('ja-JP', { month: 'long', day: 'numeric', weekday: 'short' })
+  const dateLabel = now.toLocaleDateString('ja-JP', {
+    month: 'long',
+    day: 'numeric',
+    weekday: 'short',
+  })
 
   const askAI = () => {
     // 入力した質問を AI先生の画面に引き継ぐ
@@ -71,20 +77,58 @@ export function HomePage() {
 
         {/* 今日の勉強時間 */}
         <Card title="今日の勉強時間" icon={<TimerIcon size={18} />}>
-          <EmptyState
-            icon={<TimerIcon />}
-            title="まだ記録がありません"
-            text="タイマーで勉強すると、今日の合計時間がここに表示されます。"
-            action={
-              <Link to="/timer">
-                <Button variant="secondary" size="sm">
-                  タイマーを開く
-                </Button>
-              </Link>
-            }
-          />
+          {summary.error && <Notice tone="error">{summary.error}</Notice>}
+          {summary.data && summary.data.today_minutes === 0 && (
+            <EmptyState
+              icon={<TimerIcon />}
+              title="まだ記録がありません"
+              text={
+                summary.data.streak_days > 0
+                  ? `${summary.data.streak_days}日続けて勉強しています。今日も続けよう！`
+                  : 'タイマーで勉強すると、今日の合計時間がここに表示されます。'
+              }
+              action={
+                <Link to="/timer">
+                  <Button variant="secondary" size="sm">
+                    タイマーを開く
+                  </Button>
+                </Link>
+              }
+            />
+          )}
+          {summary.data && summary.data.today_minutes > 0 && (
+            <div className={h.study}>
+              <p className={s.bigNumber}>
+                {Math.floor(summary.data.today_minutes / 60) > 0 && (
+                  <>
+                    {Math.floor(summary.data.today_minutes / 60)}
+                    <span className={s.unitText}>時間</span>
+                  </>
+                )}
+                {summary.data.today_minutes % 60}
+                <span className={s.unitText}>分</span>
+              </p>
+              <p className="muted" style={{ fontSize: 'var(--fs-xs)' }}>
+                今週 {formatMinutes(summary.data.week_minutes)}・{summary.data.streak_days}日連続
+              </p>
+              <ul className={h.studySubjects}>
+                {summary.data.today_subjects.map((x) => {
+                  const sub = x.subject_id !== null ? subjectOf.get(x.subject_id) : undefined
+                  return (
+                    <li key={x.subject_id ?? 'none'}>
+                      {sub ? (
+                        <SubjectBadge name={sub.name} color={sub.color} />
+                      ) : (
+                        <span className="muted">教科なし</span>
+                      )}
+                      <span>{x.minutes}分</span>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+          )}
         </Card>
-
         {/* 今日の予定 */}
         <Card
           className={s.span2}
@@ -104,7 +148,11 @@ export function HomePage() {
             <EmptyState
               icon={<CalendarIcon />}
               title={exams.data?.length ? '今日の予定はありません' : '予定はまだありません'}
-              text={exams.data?.length ? 'ゆっくり休むか、苦手な単元をAI先生と復習しよう。' : 'テストを登録すると、今日やることを計画します。'}
+              text={
+                exams.data?.length
+                  ? 'ゆっくり休むか、苦手な単元をAI先生と復習しよう。'
+                  : 'テストを登録すると、今日やることを計画します。'
+              }
               action={
                 !exams.data?.length && (
                   <Link to="/schedule">

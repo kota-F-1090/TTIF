@@ -6,18 +6,27 @@
 }
 @media (min-width: 720px) {
   .layout {
-    grid-template-columns: auto minmax(0, 340px);
+    grid-template-columns: auto minmax(0, 360px);
     justify-content: center;
     align-items: center;
   }
 }
 
+/* 残り時間のリング。--p（残りの割合）だけ色が付き、時間とともに減っていく */
 .ring {
-  width: 240px;
-  height: 240px;
+  --p: 100%;
+  width: 248px;
+  height: 248px;
   border-radius: 50%;
-  padding: 10px;
-  background: conic-gradient(var(--pink-400), var(--lav-400), var(--pink-400));
+  padding: 12px;
+  background: conic-gradient(var(--pink-400) 0%, var(--lav-400) var(--p), var(--gray-100) var(--p) 100%);
+  transition: background 0.3s;
+}
+.ringOver {
+  background: conic-gradient(var(--warning) 0% 100%);
+}
+.ringPaused {
+  opacity: 0.7;
 }
 .ringInner {
   width: 100%;
@@ -28,12 +37,25 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 4px;
 }
 .time {
   font-size: 48px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
+}
+.ringSub {
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+.overLabel {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: #8a5a17;
+  background: var(--warning-bg);
+  padding: 2px 10px;
+  border-radius: var(--r-full);
 }
 
 .controls {
@@ -67,4 +89,111 @@
 }
 .start {
   width: 100%;
+}
+.hint {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+.taskFrom {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--sp-3);
+  border-radius: var(--r-md);
+  background: var(--gradient-soft);
+  border: 1px solid var(--pink-100);
+  font-size: var(--fs-sm);
+}
+.linkBtn {
+  align-self: flex-start;
+  border: none;
+  background: none;
+  padding: 0;
+  font-size: var(--fs-xs);
+  color: var(--lav-700);
+  cursor: pointer;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-3);
+}
+.stats > div {
+  display: flex;
+  flex-direction: column;
+  padding: var(--sp-3);
+  border-radius: var(--r-md);
+  background: var(--bg);
+}
+.statLabel {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+.statValue {
+  font-size: var(--fs-lg, 18px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.buttons > * {
+  flex: 1;
+}
+
+/* 終了後の画面 */
+.finish {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-4) 0;
+  text-align: center;
+  max-width: 420px;
+  margin: 0 auto;
+}
+.finishTitle {
+  font-weight: 700;
+  color: var(--pink-700);
+}
+.finishTime {
+  font-size: 44px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.finishField {
+  width: 100%;
+  text-align: left;
+}
+.finish .buttons {
+  width: 100%;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-sm);
+  text-align: left;
+  cursor: pointer;
+}
+.check input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--pink-500);
+}
+
+.sessionTime {
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-sm);
+  color: var(--text-soft);
+  width: 44px;
+}
+.sessionMinutes {
+  margin-left: auto;
+  font-weight: 700;
+  font-size: var(--fs-sm);
 }
