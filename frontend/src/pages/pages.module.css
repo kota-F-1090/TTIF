@@ -10,6 +10,8 @@
   display: grid;
   gap: var(--sp-4);
   grid-template-columns: 1fr;
+  /* 横幅2列のときに空いたすき間へ、後ろの小さいカードを詰める */
+  grid-auto-flow: dense;
 }
 @media (min-width: 720px) {
   .grid {

@@ -36,3 +36,48 @@
   color: var(--text-soft);
   font-variant-numeric: tabular-nums;
 }
+
+.cardLink {
+  font-size: var(--fs-sm);
+  color: var(--lav-700);
+  font-weight: 500;
+}
+.todayMeta {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  margin-bottom: var(--sp-1);
+}
+.taskKind {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+.taskTitle {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.taskMinutes {
+  flex-shrink: 0;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--text-soft);
+}
+.taskDone .taskTitle {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.exam {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.examName {
+  font-weight: 700;
+  font-size: var(--fs-sm);
+  color: var(--text-soft);
+}

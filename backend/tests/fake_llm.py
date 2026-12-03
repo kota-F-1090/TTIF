@@ -1,12 +1,13 @@
 """テスト用の偽 LLM。本物の Ollama を使わずに、決まった返答を返す。"""
 
-from app.services.llm.base import ChatMessage, LLMError, ModelNotFoundError
+from app.services.llm.base import ChatMessage, LLMError, LLMUnavailableError, ModelNotFoundError
 
 
 class FakeLLM:
-    def __init__(self, reply="### 伝わったこと\nよく説明できています。", evaluation=None, fail=False):
+    def __init__(self, reply="### 伝わったこと\nよく説明できています。", evaluation=None, fail=False, plan_detail=None):
         self.reply = reply
         self.evaluation = evaluation
+        self.plan_detail = plan_detail  # 学習計画の内容づくり（items を持つスキーマ）への返答
         self.fail = fail
         self.missing_models: set[str] = set()
         self.stream_calls: list[list[ChatMessage]] = []
@@ -26,6 +27,10 @@ class FakeLLM:
         self.json_calls.append((model, messages))
         if model in self.missing_models:
             raise ModelNotFoundError(f"{model} がありません")
+        if "items" in schema.get("properties", {}):
+            if self.fail:
+                raise LLMUnavailableError("Ollama に接続できません。")
+            return self.plan_detail(messages) if callable(self.plan_detail) else (self.plan_detail or {})
         if self.evaluation is None:
             raise LLMError("JSON ではありません")
         return self.evaluation

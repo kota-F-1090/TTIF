@@ -1,10 +1,11 @@
 /**
  * ホーム画面：今日やること・学習状況の概要・AIへの入り口をまとめる。
- * 勉強時間・テスト・予定のデータは STEP 4 で各機能とつなぐ。
+ * 今日の予定・テストまでの日数は学習スケジュールから取得する。勉強時間はタイマーとつなぐ。
  */
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { subjectsApi } from '../api/endpoints'
+import { formatDay, formatMinutes, scheduleApi, TASK_KIND_LABEL } from '../api/schedule'
 import { SELF_RATING_LABEL } from '../api/types'
 import { BookIcon, CalendarIcon, ChatIcon, FlagIcon, SendIcon, TimerIcon } from '../components/icons'
 import { Button, Card, EmptyState, Loading, Notice, PageHeader, SubjectBadge } from '../components/ui'
@@ -24,6 +25,9 @@ export function HomePage() {
   const navigate = useNavigate()
   const [question, setQuestion] = useState('')
   const subjects = useAsync(() => subjectsApi.list(), [])
+  const todayTasks = useAsync(() => scheduleApi.todayTasks(), [])
+  const exams = useAsync(() => scheduleApi.listExams(), [])
+  const subjectOf = useMemo(() => new Map((subjects.data ?? []).map((x) => [x.id, x])), [subjects.data])
   const now = new Date()
   const dateLabel = now.toLocaleDateString('ja-JP', { month: 'long', day: 'numeric', weekday: 'short' })
 
@@ -82,30 +86,77 @@ export function HomePage() {
         </Card>
 
         {/* 今日の予定 */}
-        <Card className={s.span2} title="今日の学習予定" icon={<CalendarIcon size={18} />}>
-          <EmptyState
-            icon={<CalendarIcon />}
-            title="予定はまだありません"
-            text="テストを登録すると、AIが今日やることを計画します。"
-            action={
-              <Link to="/schedule">
-                <Button variant="secondary" size="sm">
-                  計画をつくる
-                </Button>
+        <Card
+          className={s.span2}
+          title="今日の学習予定"
+          icon={<CalendarIcon size={18} />}
+          action={
+            todayTasks.data && todayTasks.data.length > 0 ? (
+              <Link to="/schedule" className={h.cardLink}>
+                計画を見る
               </Link>
-            }
-          />
+            ) : undefined
+          }
+        >
+          {todayTasks.loading && <Loading />}
+          {todayTasks.error && <Notice tone="error">{todayTasks.error}</Notice>}
+          {todayTasks.data && todayTasks.data.length === 0 && (
+            <EmptyState
+              icon={<CalendarIcon />}
+              title={exams.data?.length ? '今日の予定はありません' : '予定はまだありません'}
+              text={exams.data?.length ? 'ゆっくり休むか、苦手な単元をAI先生と復習しよう。' : 'テストを登録すると、今日やることを計画します。'}
+              action={
+                !exams.data?.length && (
+                  <Link to="/schedule">
+                    <Button variant="secondary" size="sm">
+                      計画をつくる
+                    </Button>
+                  </Link>
+                )
+              }
+            />
+          )}
+          {todayTasks.data && todayTasks.data.length > 0 && (
+            <>
+              <p className={h.todayMeta}>
+                {todayTasks.data.filter((t) => t.status === 'done').length}/{todayTasks.data.length} 完了・合計{' '}
+                {formatMinutes(todayTasks.data.reduce((a, t) => a + t.planned_minutes, 0))}
+              </p>
+              <ul className={s.list}>
+                {todayTasks.data.map((t) => {
+                  const sub = subjectOf.get(t.subject_id)
+                  return (
+                    <li key={t.id} className={`${s.listItem} ${t.status !== 'todo' ? h.taskDone : ''}`}>
+                      {sub && <SubjectBadge name={sub.name} color={sub.color} />}
+                      <span className={h.taskKind}>{TASK_KIND_LABEL[t.kind]}</span>
+                      <span className={h.taskTitle}>{t.title}</span>
+                      <span className={h.taskMinutes}>{t.status === 'done' ? '完了' : `${t.planned_minutes}分`}</span>
+                    </li>
+                  )
+                })}
+              </ul>
+            </>
+          )}
         </Card>
 
         {/* テストまでの残り日数 */}
         <Card title="テストまで" icon={<FlagIcon size={18} />}>
-          <EmptyState
-            icon={<FlagIcon />}
-            title="テスト未登録"
-            text="テスト日を登録すると残り日数が表示されます。"
-          />
+          {exams.data && exams.data.length > 0 ? (
+            <div className={h.exam}>
+              <p className={h.examName}>{exams.data[0].name}</p>
+              <p className={s.bigNumber}>
+                あと{exams.data[0].days_left}
+                <span className={s.unitText}>日</span>
+              </p>
+              <p className="muted" style={{ fontSize: 'var(--fs-xs)' }}>
+                {formatDay(exams.data[0].exam_date)}
+                {exams.data.length > 1 && `・ほか${exams.data.length - 1}件`}
+              </p>
+            </div>
+          ) : (
+            <EmptyState icon={<FlagIcon />} title="テスト未登録" text="テスト日を登録すると残り日数が表示されます。" />
+          )}
         </Card>
-
         {/* 学習状況の概要 */}
         <Card className={`${s.span3} ${s.span2}`} title="学習状況" icon={<BookIcon size={18} />}>
           {subjects.loading && <Loading />}
