@@ -23,12 +23,15 @@ export interface LLMStatus {
   connected: boolean
   model: string
   model_available: boolean
+  eval_model: string
+  eval_model_available: boolean
   models: string[]
   error: string | null
 }
 
 export interface AppSettings {
   model: string
+  eval_model: string
 }
 
 export const SELF_RATING_LABEL: Record<SelfRating, string> = {

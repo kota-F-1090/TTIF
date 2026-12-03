@@ -30,5 +30,6 @@ def test_validation_errors(client):
 
 
 def test_settings_roundtrip(client):
-    assert client.get("/api/settings").json()["model"] == "gemma3:4b"
-    assert client.put("/api/settings", json={"model": "qwen3:4b"}).json()["model"] == "qwen3:4b"
+    assert client.get("/api/settings").json() == {"model": "gemma3:4b", "eval_model": "gemma3:4b"}
+    res = client.put("/api/settings", json={"eval_model": "qwen3:4b"}).json()
+    assert res == {"model": "gemma3:4b", "eval_model": "qwen3:4b"}  # 送った項目だけ変わる

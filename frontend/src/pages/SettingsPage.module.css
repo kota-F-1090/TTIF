@@ -1,8 +1,15 @@
-.modelRow {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--sp-3);
-  flex-wrap: wrap;
+.modelGrid {
+  display: grid;
+  gap: var(--sp-4);
+  grid-template-columns: 1fr;
+}
+@media (min-width: 720px) {
+  .modelGrid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.modelField .help {
+  margin-top: var(--sp-1);
 }
 .help {
   font-size: var(--fs-xs);

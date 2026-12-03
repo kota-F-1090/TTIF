@@ -46,7 +46,18 @@ class LLMClient(Protocol):
         ...
 
     async def chat_json(
-        self, model: str, messages: list[ChatMessage], *, schema: dict[str, Any]
+        self,
+        model: str,
+        messages: list[ChatMessage],
+        *,
+        schema: dict[str, Any],
+        temperature: float = 0.1,
     ) -> dict[str, Any]:
         """JSON Schema の形に固定した出力を返す。"""
+        ...
+
+    async def chat_text(
+        self, model: str, messages: list[ChatMessage], *, temperature: float = 0.3
+    ) -> str:
+        """全文をまとめて返す（要約などに使う）。"""
         ...

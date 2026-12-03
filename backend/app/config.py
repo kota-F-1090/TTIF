@@ -25,6 +25,11 @@ class Settings:
     )
     # 設定画面でモデルが未選択のときに使う既定モデル
     default_model: str = field(default_factory=lambda: os.environ.get("TTIF_MODEL", "gemma3:4b"))
+    # 正誤判定用の既定モデル。scripts/eval_benchmark.py の10問で gemma3:4b 7/10、qwen3:4b 6/10。
+    # qwen3 は正しい内容を「誤り」とする間違いが多かったため gemma3 を既定にしている
+    default_eval_model: str = field(
+        default_factory=lambda: os.environ.get("TTIF_EVAL_MODEL", "gemma3:4b")
+    )
 
     @property
     def db_path(self) -> Path:

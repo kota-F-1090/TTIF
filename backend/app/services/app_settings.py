@@ -21,4 +21,10 @@ def set_setting(db: Session, key: str, value: str) -> None:
 
 
 def get_model(db: Session) -> str:
+    """会話（解説の文章）を書くモデル。"""
     return get_setting(db, "model", settings.default_model)
+
+
+def get_eval_model(db: Session) -> str:
+    """先生・添削モードで正誤判定をするモデル。"""
+    return get_setting(db, "eval_model", settings.default_eval_model)

@@ -7,7 +7,7 @@ export const systemApi = {
   health: () => api<{ status: string; db_path: string }>('/health'),
   llmStatus: () => api<LLMStatus>('/llm/status'),
   getSettings: () => api<AppSettings>('/settings'),
-  updateSettings: (body: AppSettings) => api<AppSettings>('/settings', { method: 'PUT', body: json(body) }),
+  updateSettings: (body: Partial<AppSettings>) => api<AppSettings>('/settings', { method: 'PUT', body: json(body) }),
 }
 
 export const subjectsApi = {

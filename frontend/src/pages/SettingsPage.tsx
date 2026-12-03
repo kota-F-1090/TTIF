@@ -29,30 +29,76 @@ export function SettingsPage() {
 
 /* ---------------- AI モデル ---------------- */
 
+function ModelSelect({
+  id,
+  label,
+  help,
+  value,
+  models,
+  onChange,
+}: {
+  id: string
+  label: string
+  help: string
+  value: string
+  models: string[]
+  onChange: (v: string) => void
+}) {
+  return (
+    <div className={st.modelField}>
+      <label className="label" htmlFor={id}>
+        {label}
+      </label>
+      <select id={id} className="select" value={value} onChange={(e) => onChange(e.target.value)}>
+        {!models.includes(value) && <option value={value}>{value}（未導入）</option>}
+        {models.map((m) => (
+          <option key={m} value={m}>
+            {m}
+          </option>
+        ))}
+      </select>
+      <p className={st.help}>{help}</p>
+    </div>
+  )
+}
+
 function AISection() {
   const { status, loading, refresh } = useLLMStatus()
   const health = useAsync(() => systemApi.health(), [])
-  const [selected, setSelected] = useState('')
+  const [model, setModel] = useState('')
+  const [evalModel, setEvalModel] = useState('')
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<{ tone: 'info' | 'error'; text: string } | null>(null)
 
   useEffect(() => {
-    if (status) setSelected(status.model)
+    if (status) {
+      setModel(status.model)
+      setEvalModel(status.eval_model)
+    }
   }, [status])
+
+  const changed = !!status && (model !== status.model || evalModel !== status.eval_model)
 
   const save = async () => {
     setSaving(true)
     setMessage(null)
     try {
-      await systemApi.updateSettings({ model: selected })
+      await systemApi.updateSettings({ model, eval_model: evalModel })
       await refresh()
-      setMessage({ tone: 'info', text: `モデルを ${selected} に変更しました` })
+      setMessage({ tone: 'info', text: 'AIモデルの設定を保存しました' })
     } catch (e) {
       setMessage({ tone: 'error', text: errorMessage(e) })
     } finally {
       setSaving(false)
     }
   }
+
+  const missing = status
+    ? [
+        !status.model_available && status.model,
+        !status.eval_model_available && status.eval_model !== status.model && status.eval_model,
+      ].filter(Boolean)
+    : []
 
   return (
     <Card
@@ -69,36 +115,40 @@ function AISection() {
       {status && (
         <div className={s.stack}>
           {!status.connected && <Notice tone="error">{status.error}</Notice>}
-          {status.connected && !status.model_available && (
+          {status.connected && missing.length > 0 && (
             <Notice tone="warning">
-              モデル「{status.model}」がインストールされていません。ターミナルで <code>ollama pull {status.model}</code>{' '}
-              を実行するか、下から別のモデルを選んでください。
+              {missing.map((m) => `「${m}」`).join('・')}がインストールされていません。ターミナルで{' '}
+              <code>ollama pull {missing[0]}</code> を実行するか、下から別のモデルを選んでください。
             </Notice>
           )}
           {status.connected && (
-            <div className={st.modelRow}>
-              <div style={{ flex: 1, minWidth: 200 }}>
-                <label className="label" htmlFor="model">
-                  使用するモデル（Ollama）
-                </label>
-                <select id="model" className="select" value={selected} onChange={(e) => setSelected(e.target.value)}>
-                  {!status.models.includes(status.model) && <option value={status.model}>{status.model}（未導入）</option>}
-                  {status.models.map((m) => (
-                    <option key={m} value={m}>
-                      {m}
-                    </option>
-                  ))}
-                </select>
+            <>
+              <div className={st.modelGrid}>
+                <ModelSelect
+                  id="model"
+                  label="会話・解説を書くモデル"
+                  help="おすすめ：gemma3:4b（日本語が自然で、応答が速め）"
+                  value={model}
+                  models={status.models}
+                  onChange={setModel}
+                />
+                <ModelSelect
+                  id="eval-model"
+                  label="正誤判定のモデル（先生・添削モード）"
+                  help="おすすめ：gemma3:4b（例題10問で7問正解。qwen3:4b は6問で、正しい内容を誤りとすることがあった）"
+                  value={evalModel}
+                  models={status.models}
+                  onChange={setEvalModel}
+                />
               </div>
-              <Button onClick={save} disabled={saving || selected === status.model}>
-                {saving ? '保存中…' : '保存'}
-              </Button>
-            </div>
+              <div>
+                <Button onClick={save} disabled={saving || !changed}>
+                  {saving ? '保存中…' : '保存'}
+                </Button>
+              </div>
+            </>
           )}
           {message && <Notice tone={message.tone}>{message.text}</Notice>}
-          <p className={st.help}>
-            おすすめは <b>gemma3:4b</b>（日本語が自然で応答も速め）。qwen3 系は思考過程を取り除いて表示します。
-          </p>
         </div>
       )}
       {health.data && <p className={st.dbPath}>データの保存場所：{health.data.db_path}</p>}

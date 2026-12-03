@@ -2,6 +2,17 @@
 
 from app.models.app_setting import AppSetting
 from app.models.base import Base
+from app.models.learner import MasteryEvent, WeakPoint
 from app.models.subject import Subject, Unit
+from app.models.tutor import Conversation, Message
 
-__all__ = ["AppSetting", "Base", "Subject", "Unit"]
+__all__ = [
+    "AppSetting",
+    "Base",
+    "Conversation",
+    "MasteryEvent",
+    "Message",
+    "Subject",
+    "Unit",
+    "WeakPoint",
+]

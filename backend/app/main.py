@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.db import init_db
-from app.routers import subjects, system
+from app.routers import learner, subjects, system, tutor
 
 FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 
@@ -28,6 +28,8 @@ app = FastAPI(title="TTIF API", lifespan=lifespan)
 
 app.include_router(system.router, prefix="/api")
 app.include_router(subjects.router, prefix="/api")
+app.include_router(tutor.router, prefix="/api")
+app.include_router(learner.router, prefix="/api")
 
 
 if FRONTEND_DIST.exists():
