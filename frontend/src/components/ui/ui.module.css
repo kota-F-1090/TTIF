@@ -1,0 +1,217 @@
+/* ---------- Button ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  border: 1px solid transparent;
+  border-radius: var(--r-full);
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s, transform 0.1s var(--ease), box-shadow 0.15s;
+}
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.md {
+  height: 42px;
+  padding: 0 20px;
+  font-size: var(--fs-md);
+}
+.sm {
+  height: 34px;
+  padding: 0 14px;
+  font-size: var(--fs-sm);
+}
+.icon {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+}
+.primary {
+  background: var(--gradient);
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(236, 143, 166, 0.3);
+}
+.primary:hover:not(:disabled) {
+  box-shadow: 0 6px 18px rgba(185, 167, 244, 0.4);
+}
+.secondary {
+  background: var(--surface);
+  border-color: var(--gray-200);
+  color: var(--text);
+}
+.secondary:hover:not(:disabled) {
+  border-color: var(--lav-200);
+  background: var(--lav-50);
+}
+.ghost {
+  background: transparent;
+  color: var(--text-soft);
+}
+.ghost:hover:not(:disabled) {
+  background: var(--gray-100);
+}
+.danger {
+  background: transparent;
+  color: var(--danger);
+}
+.danger:hover:not(:disabled) {
+  background: var(--danger-bg);
+}
+
+/* ---------- Card ---------- */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-sm);
+  padding: var(--sp-5);
+  min-width: 0;
+}
+.cardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-4);
+}
+.cardTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-md);
+  font-weight: 700;
+}
+.cardTitleIcon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--r-sm);
+  background: var(--lav-50);
+  color: var(--lav-700);
+}
+
+/* ---------- PageHeader ---------- */
+.pageHeader {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  flex-wrap: wrap;
+  margin-bottom: var(--sp-5);
+}
+.pageTitle {
+  font-size: var(--fs-2xl);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.3;
+}
+.pageSubtitle {
+  margin-top: var(--sp-1);
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+/* ---------- EmptyState ---------- */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--sp-2);
+  padding: var(--sp-5) var(--sp-4);
+}
+.emptyIcon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--gradient-soft);
+  color: var(--pink-500);
+  margin-bottom: var(--sp-1);
+}
+.emptyTitle {
+  font-weight: 700;
+}
+.emptyText {
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  max-width: 320px;
+}
+.emptyAction {
+  margin-top: var(--sp-2);
+}
+
+/* ---------- Badge ---------- */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: var(--r-full);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  line-height: 20px;
+  white-space: nowrap;
+}
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* ---------- Notice ---------- */
+.notice {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: flex-start;
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-md);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+.notice svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.noticeInfo {
+  background: var(--lav-50);
+  color: var(--lav-700);
+}
+.noticeError {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.noticeWarning {
+  background: var(--warning-bg);
+  color: #94621c;
+}
+
+/* ---------- Spinner ---------- */
+.spinner {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2.5px solid var(--lav-100);
+  border-top-color: var(--lav-400);
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.loading {
+  display: flex;
+  justify-content: center;
+  padding: var(--sp-5);
+}

@@ -1,0 +1,89 @@
+/*
+ * デザイントークン：色・余白・角丸などの「デザインの決まりごと」を変数にしたもの。
+ * 画面ごとに色コードを直接書かず、必ずここの変数を使う。
+ * そうすると、色味を変えたいときにこのファイルだけ直せば全画面に反映される。
+ */
+:root {
+  /* パステルピンク */
+  --pink-50: #fff6f8;
+  --pink-100: #fde8ee;
+  --pink-200: #fad3de;
+  --pink-400: #f4a7b9;
+  --pink-500: #ec8fa6;
+  --pink-700: #b8536f; /* ピンク地の上の文字。読みやすさのため濃いめ */
+
+  /* ラベンダー */
+  --lav-50: #f8f6fe;
+  --lav-100: #efebfd;
+  --lav-200: #ddd4fb;
+  --lav-400: #b9a7f4;
+  --lav-500: #9f88ec;
+  --lav-700: #6a52c4;
+
+  /* ニュートラル */
+  --bg: #faf8fc;
+  --surface: #ffffff;
+  --gray-100: #f3f1f6;
+  --gray-200: #eceaf0;
+  --gray-300: #dcd8e2;
+  --muted: #8a8494;
+  --text-soft: #5e5868;
+  --text: #3a3542;
+
+  /* 状態 */
+  --success: #5fb894;
+  --success-bg: #e8f6ef;
+  --warning: #d99a3e;
+  --warning-bg: #fdf3e3;
+  --danger: #d9607a;
+  --danger-bg: #fdecf0;
+
+  /* 教科カラー（背景 / 文字） */
+  --subject-pink: #fde8ee;
+  --subject-pink-fg: #b8536f;
+  --subject-lavender: #efebfd;
+  --subject-lavender-fg: #6a52c4;
+  --subject-mint: #e3f5ee;
+  --subject-mint-fg: #3e8f6f;
+  --subject-sky: #e3f0fb;
+  --subject-sky-fg: #3f78a8;
+  --subject-peach: #fdeee3;
+  --subject-peach-fg: #b8673a;
+  --subject-lemon: #fbf5dc;
+  --subject-lemon-fg: #8f7a24;
+
+  --gradient: linear-gradient(135deg, var(--pink-400) 0%, var(--lav-400) 100%);
+  --gradient-soft: linear-gradient(135deg, var(--pink-50) 0%, var(--lav-50) 100%);
+
+  /* 余白（8px 基準） */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --sp-7: 48px;
+
+  /* 角丸 */
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 20px;
+  --r-full: 999px;
+
+  /* 影：薄く、ラベンダー寄り */
+  --shadow-sm: 0 1px 2px rgba(58, 53, 66, 0.04), 0 2px 8px rgba(106, 82, 196, 0.04);
+  --shadow-md: 0 2px 4px rgba(58, 53, 66, 0.04), 0 8px 24px rgba(106, 82, 196, 0.08);
+
+  /* 文字 */
+  --font: 'Noto Sans JP', system-ui, -apple-system, 'Hiragino Sans', 'Yu Gothic UI', sans-serif;
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-md: 15px;
+  --fs-lg: 18px;
+  --fs-xl: 22px;
+  --fs-2xl: 28px;
+
+  --sidebar-w: 232px;
+  --tabbar-h: 64px;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
