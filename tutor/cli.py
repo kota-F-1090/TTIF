@@ -10,18 +10,18 @@ import argparse
 import sys
 from typing import Callable
 
+from .assessment import VERDICT_MARKS
 from .config import Config
 from .llm import LLMError, OllamaBackend
-from .modes import MODE_SPECS, parse_mode
+from .modes import MODE_SPECS, Mode, parse_mode
 from .profile import LEVEL_LABELS, parse_level
-from .session import AssessmentOutcome, TutorSession
+from .session import TEACHER_COMMANDS, AssessmentOutcome, TutorSession
 from .store import Repository, connect
 
 HELP = """コマンド一覧:
   /mode <名前>    モードを切り替える(質問 / 解説 / 添削 / 先生 / ヒント)
   /modes          モードの一覧と説明
-  /hint <1-3>     ヒントの段階を指定する(ヒントモード)
-  /eval           これまでの会話で理解度を評価する
+  /eval           これまでの会話で理解度を評価する(先生モード以外)
   /profile        理解度と苦手分野の記録を見る
   /level <段階>   説明のレベルを変える(初級 / 標準 / 上級)
   /style <希望>   説明の希望を伝える(例: /style 例えを多めに)
@@ -29,6 +29,16 @@ HELP = """コマンド一覧:
   /resume <番号>  過去のセッションを再開する
   /new            新しいセッションを始める(/reset でも可)
   /help           この一覧
+
+先生モードのコマンド:
+  /hint           次のヒントを見る(使うと点数が少し下がる)
+  /answer         解答と解説を見る(その問題は 0 点)
+  /next           別の問題に進む
+  /dispute        直前の採点に異議を申し立て、点数から除外する
+  (問題がないときに入力した文は「学びたい内容」として扱います)
+
+ヒントモードのコマンド:
+  /hint <1-3>     ヒントの段階を指定する
   /exit           終了"""
 
 
@@ -54,6 +64,8 @@ class Cli:
         return True
 
     def _chat(self, text: str) -> None:
+        if self.session.mode is Mode.TEACHER:
+            self.say("(採点しています…)" if self.session.teacher.active else "(問題を作っています…)")
         self._write("AI> ")
         try:
             for chunk in self.session.ask(text):
@@ -64,10 +76,6 @@ class Cli:
             return
         except KeyboardInterrupt:
             self.say("\n(中断しました。この発言は保存していません)")
-            return
-        if self.session.should_assess():
-            self.say("(理解度を評価しています…)")
-            self._show_outcome(self.session.maybe_assess())
 
     def _command(self, line: str) -> bool:
         name, _, arg = line.partition(" ")
@@ -88,11 +96,17 @@ class Cli:
                 s.set_mode(parse_mode(arg))
                 spec = MODE_SPECS[s.mode]
                 self.say(f"({spec.label}モードにしました: {spec.description})")
+            elif name[1:] in TEACHER_COMMANDS and s.mode is Mode.TEACHER:
+                self.say("AI> " + s.teacher_command(name[1:]).text)
+            elif name in ("/answer", "/next", "/dispute"):
+                raise ValueError(f"{name} は先生モードのコマンドです(/mode 先生 で切り替え)")
             elif name == "/hint":
                 if not arg.isdigit():
-                    raise ValueError("使い方: /hint 2")
+                    raise ValueError("使い方: /hint 2(ヒントモード)。先生モードでは /hint だけで次のヒントを出します")
                 s.set_hint_level(int(arg))
                 self.say(f"(次のヒントは段階 {s.hint_level} です)")
+            elif name == "/eval" and s.mode is Mode.TEACHER:
+                self.say("(先生モードでは問題ごとに自動で採点しています。/profile で記録を確認できます)")
             elif name == "/eval":
                 self.say("(理解度を評価しています…)")
                 outcome = s.evaluate()
@@ -135,7 +149,12 @@ class Cli:
             self.say("(今回は評価できませんでした)")
             return
         r = outcome.result
-        self.say(f"[理解度] {r.subject} / {r.unit}: 今回 {r.score} 点 → 記録 {outcome.mastery_score:.0f} 点")
+        self.say(
+            f"[理解度] {r.subject} / {r.unit}: 今回 {r.score} 点"
+            f"(正解 {r.correct_count} / {len(r.items)} 問)→ 記録 {outcome.mastery_score:.0f} 点"
+        )
+        for j in r.items:
+            self.say(f"  {VERDICT_MARKS[j.verdict]} {j.question} → {j.answer}")
         if r.weaknesses:
             self.say(f"  つまずいた点: {'、'.join(r.weaknesses)}")
         if r.rationale:
@@ -146,13 +165,19 @@ class Cli:
         self.say(f"学習者: {s.learner.name} / レベル: {LEVEL_LABELS.get(s.learner.level, s.learner.level)}")
         if s.learner.style:
             self.say(f"説明の希望: {s.learner.style}")
-        mastery = s.repo.get_mastery(s.learner.id)
-        if mastery:
-            self.say("理解度(低い順):")
-            for m in mastery:
+        v2 = s.repo.mastery_v2(s.learner.id)
+        v1 = s.repo.get_mastery(s.learner.id)
+        if v2:
+            self.say("理解度(先生モードの問題から計算・低い順):")
+            for m in v2:
+                note = "・暫定" if m.provisional else ""
+                self.say(f"  {m.subject} / {m.unit}: {m.score:.0f} 点({m.problems} 問{note})")
+        if v1:
+            self.say("旧方式の記録(会話全体の評価。採点方法が違うため上の点数とは比較できません):")
+            for m in v1:
                 self.say(f"  {m.subject} / {m.unit}: {m.score:.0f} 点({m.attempts} 回評価)")
-        else:
-            self.say("理解度の記録はまだありません(先生モードで会話すると記録されます)")
+        if not v2 and not v1:
+            self.say("理解度の記録はまだありません(先生モードで問題に答えると記録されます)")
         weak = s.repo.get_weaknesses(s.learner.id)
         if weak:
             self.say("苦手分野:")
@@ -187,7 +212,10 @@ def _stdout_write(text: str) -> None:
 def main(argv: list[str] | None = None) -> None:
     config = Config.from_env()
     parser = argparse.ArgumentParser(prog="python3 -m tutor", description="AI家庭教師")
-    parser.add_argument("--model", default=config.model, help=f"Ollama のモデル(既定: {config.model})")
+    parser.add_argument("--model", default=config.model, help=f"会話に使う Ollama のモデル(既定: {config.model})")
+    parser.add_argument("--grader-model", default=config.grader_model,
+                        help="採点に使うモデル(既定: --model と同じ)")
+    parser.add_argument("--num-ctx", type=int, default=config.num_ctx, help=f"文脈長(既定: {config.num_ctx})")
     parser.add_argument("--mode", default="質問", help="開始モード(質問/解説/添削/先生/ヒント)")
     parser.add_argument("--learner", default="default", help="学習者名(記録は名前ごとに分かれる)")
     parser.add_argument("--resume", metavar="ID", help="再開するセッション番号、または last")
@@ -199,9 +227,14 @@ def main(argv: list[str] | None = None) -> None:
     except ValueError as e:
         sys.exit(str(e))
 
-    backend = OllamaBackend(args.model, config.ollama_url)
+    options = {"num_ctx": args.num_ctx}
+    backend = OllamaBackend(args.model, config.ollama_url, options=options)
+    grader_name = args.grader_model or args.model
+    grader = backend if grader_name == args.model else OllamaBackend(grader_name, config.ollama_url, options=options)
     try:
         backend.check()
+        if grader is not backend:
+            grader.check()
     except LLMError as e:
         sys.exit(str(e))
 
@@ -214,12 +247,14 @@ def main(argv: list[str] | None = None) -> None:
         if session_id is None:
             sys.exit("再開できるセッションがありません。")
     try:
-        session = TutorSession(backend, repo, learner, mode=mode, session_id=session_id)
+        session = TutorSession(backend, repo, learner, mode=mode, session_id=session_id, grader=grader,
+                               leak_judge=True, check_text_answers=True)
     except ValueError as e:
         sys.exit(str(e))
 
     cli = Cli(session)
-    cli.say(f"AI家庭教師 [{args.model}] 学習者: {learner.name} / /help でコマンド一覧、/exit で終了")
+    models = args.model if grader is backend else f"会話 {args.model} / 採点 {grader_name}"
+    cli.say(f"AI家庭教師 [{models}] 学習者: {learner.name} / /help でコマンド一覧、/exit で終了")
     if session_id is not None:
         cli.say(f"(セッション {session_id} を再開しました。発言 {len(session.history)} 件)")
         cli._show_recent()

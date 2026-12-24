@@ -10,10 +10,12 @@ TIMEOUT_SECONDS = 180
 
 
 class OllamaBackend:
-    def __init__(self, model: str, url: str = "http://localhost:11434", timeout: float = TIMEOUT_SECONDS):
+    def __init__(self, model: str, url: str = "http://localhost:11434", timeout: float = TIMEOUT_SECONDS,
+                 options: dict | None = None):
         self.model = model
         self.url = url.rstrip("/")
         self.timeout = timeout
+        self.options = dict(options or {})  # すべての呼び出しに付ける既定の options(例: num_ctx)
 
     # --- 内部 ---------------------------------------------------------
     def _open(self, path: str, payload: dict | None = None):
@@ -32,8 +34,9 @@ class OllamaBackend:
 
     def _payload(self, messages: list[Message], stream: bool, options: dict) -> dict:
         payload = {"model": self.model, "messages": messages, "stream": stream}
-        if options:
-            payload["options"] = options  # 例: temperature=0.7, num_ctx=4096
+        merged = {**self.options, **options}
+        if merged:
+            payload["options"] = merged  # 例: temperature=0.7, num_ctx=8192
         return payload
 
     # --- 公開 ---------------------------------------------------------
@@ -60,6 +63,21 @@ class OllamaBackend:
 
     def chat(self, messages: list[Message], **options) -> str:
         return "".join(self.chat_stream(messages, **options))
+
+    def chat_with_stats(self, messages: list[Message], **options) -> tuple[str, dict]:
+        """性能測定用: 応答と、Ollama が返す計測値(トークン数・所要時間[ns])を返す。"""
+        with self._open("/api/chat", self._payload(messages, False, options)) as resp:
+            body = json.load(resp)
+        if "error" in body:
+            raise LLMError(f"Ollama がエラーを返しました: {body['error']}")
+        stats = {k: body.get(k) for k in ("total_duration", "load_duration", "prompt_eval_count",
+                                            "prompt_eval_duration", "eval_count", "eval_duration")}
+        return body.get("message", {}).get("content", ""), stats
+
+    def running_models(self) -> list[dict]:
+        """性能測定用: 読み込み中のモデルとメモリ使用量(/api/ps)。"""
+        with self._open("/api/ps") as resp:
+            return json.load(resp).get("models", [])
 
     def chat_json(self, messages: list[Message], schema: dict, **options) -> dict:
         payload = self._payload(messages, False, options)

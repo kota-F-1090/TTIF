@@ -64,7 +64,68 @@ MIGRATIONS: list[str] = [
         created_at TEXT NOT NULL
     );
     """,
+    # --- v2: 先生モードの問題と回答。既存のデータには触れない(列とテーブルの追加のみ) ---
+    """
+    ALTER TABLE assessments ADD COLUMN method TEXT NOT NULL DEFAULT 'llm_score_v1';
+    CREATE TABLE problems (
+        id                   INTEGER PRIMARY KEY,
+        session_id           INTEGER NOT NULL REFERENCES sessions(id),
+        learner_id           INTEGER NOT NULL REFERENCES learners(id),
+        subject              TEXT NOT NULL,
+        unit                 TEXT NOT NULL,
+        topic                TEXT NOT NULL,
+        question             TEXT NOT NULL,
+        answer               TEXT NOT NULL,
+        answer_type          TEXT NOT NULL,
+        numeric_values       TEXT NOT NULL,
+        key_points           TEXT NOT NULL,
+        hints                TEXT NOT NULL,
+        explanation          TEXT NOT NULL,
+        requires_explanation INTEGER NOT NULL,
+        difficulty           INTEGER NOT NULL,
+        verified             INTEGER,
+        status               TEXT NOT NULL DEFAULT 'open',
+        hints_used           INTEGER NOT NULL DEFAULT 0,
+        score                REAL,
+        weight               REAL,
+        scoring_version      TEXT,
+        created_at           TEXT NOT NULL,
+        closed_at            TEXT
+    );
+    CREATE INDEX idx_problems_unit ON problems(learner_id, subject, unit, id);
+    CREATE INDEX idx_problems_session ON problems(session_id, id);
+    CREATE TABLE attempts (
+        id                  INTEGER PRIMARY KEY,
+        problem_id          INTEGER NOT NULL REFERENCES problems(id),
+        answer              TEXT NOT NULL,
+        verdict             TEXT NOT NULL,
+        confidence          TEXT NOT NULL,
+        graded_by           TEXT NOT NULL,
+        explanation_quality INTEGER,
+        misconception       TEXT NOT NULL,
+        hints_before        INTEGER NOT NULL,
+        disputed            INTEGER NOT NULL DEFAULT 0,
+        raw_json            TEXT NOT NULL,
+        created_at          TEXT NOT NULL
+    );
+    CREATE INDEX idx_attempts_problem ON attempts(problem_id, id);
+    """,
 ]
+
+
+def backup(conn: sqlite3.Connection, path: str, version: int) -> str:
+    """マイグレーション前に DB を丸ごと複製する。複製先のパスを返す。"""
+    dest = Path(f"{path}.bak-v{version}")
+    n = 1
+    while dest.exists():
+        dest = Path(f"{path}.bak-v{version}.{n}")
+        n += 1
+    target = sqlite3.connect(dest)
+    try:
+        conn.backup(target)
+    finally:
+        target.close()
+    return str(dest)
 
 
 def migrate(conn: sqlite3.Connection) -> None:
@@ -86,6 +147,9 @@ def connect(path: str) -> sqlite3.Connection:
     try:
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON")
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
+        if path != ":memory:" and 0 < version < len(MIGRATIONS):
+            backup(conn, path, version)  # 既存の学習記録を失わないよう、更新前に複製する
         migrate(conn)
     except Exception:
         conn.close()

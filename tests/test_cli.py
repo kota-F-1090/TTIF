@@ -5,7 +5,10 @@ from tutor.cli import Cli
 from tutor.llm import FakeBackend
 from tutor.store import Repository, connect
 
-VALID = {"subject": "数学", "unit": "二次関数", "score": 55, "weaknesses": ["符号"], "rationale": "途中まで正しい"}
+from tests.test_assessment import payload
+from tests.test_teacher_engine import gen, verify
+
+VALID = payload(["correct", "partial", "incorrect"], weaknesses=["符号"])  # 50点
 
 
 class CliTest(unittest.TestCase):
@@ -14,7 +17,7 @@ class CliTest(unittest.TestCase):
         self.addCleanup(self.repo.conn.close)
         learner = self.repo.get_or_create_learner("高橋")
         self.backend = FakeBackend(["こんにちは!", "t1", "t2", "t3"], [VALID])
-        self.session = TutorSession(self.backend, self.repo, learner, assess_every=3)
+        self.session = TutorSession(self.backend, self.repo, learner)
         self.out: list[str] = []
         self.cli = Cli(self.session, write=self.out.append)
 
@@ -40,15 +43,40 @@ class CliTest(unittest.TestCase):
                 self.assertTrue(self.cli.handle(line))
         self.assertIn("/help", self.text())
 
-    def test_teacher_auto_assessment_and_profile(self):
-        self.cli.handle("/mode teacher")
-        for line in ["やあ", "答え1", "答え2"]:
-            self.cli.handle(line)
-        self.assertIn("[理解度] 数学 / 二次関数: 今回 55 点", self.text())
+    def test_eval_in_explain_mode_and_profile(self):
+        self.cli.handle("/mode 解説")
+        self.cli.handle("やあ")
+        self.cli.handle("/eval")
+        self.assertIn("[理解度] 数学 / 二次関数: 今回 50 点(正解 1 / 3 問)", self.text())
         self.out.clear()
         self.cli.handle("/profile")
-        self.assertIn("数学 / 二次関数: 55 点(1 回評価)", self.text())
+        self.assertIn("旧方式の記録", self.text())
+        self.assertIn("数学 / 二次関数: 50 点(1 回評価)", self.text())
         self.assertIn("符号", self.text())
+
+    def test_teacher_flow_through_cli(self):
+        self.backend.json_replies = [gen("derivative"), verify("derivative")]
+        self.cli.handle("/mode 先生")
+        self.cli.handle("微分を学びたい")
+        self.assertIn("(問題を作っています…)", self.text())
+        self.assertIn("【問題】", self.text())
+        self.cli.handle("/hint")
+        self.assertIn("ヒント 1/3", self.text())
+        self.cli.handle("わかりません")
+        self.assertIn("(採点しています…)", self.text())
+        self.assertIn("判定: 分からない", self.text())
+        self.cli.handle("/answer")
+        self.assertIn("【解答】9", self.text())
+        self.out.clear()
+        self.cli.handle("/eval")
+        self.assertIn("問題ごとに自動で採点", self.text())
+        self.cli.handle("/profile")
+        self.assertIn("先生モードの問題から計算", self.text())
+        self.assertIn("数学 / 微分積分: 0 点(1 問・暫定)", self.text())
+
+    def test_teacher_commands_outside_teacher_mode(self):
+        self.cli.handle("/answer")
+        self.assertIn("先生モードのコマンド", self.text())
 
     def test_level_and_style(self):
         self.cli.handle("/level 上級")

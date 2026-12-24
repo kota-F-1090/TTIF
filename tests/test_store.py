@@ -33,6 +33,45 @@ class DbTest(unittest.TestCase):
             self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], len(MIGRATIONS))
             conn.close()
 
+    def test_v1_database_is_migrated_without_losing_records(self):
+        """既存の学習記録(v1)を残したまま v2 に更新し、更新前のバックアップを作る。"""
+        with tempfile.TemporaryDirectory() as d:
+            path = str(Path(d) / "tutor.db")
+            raw = sqlite3.connect(path)
+            raw.executescript(MIGRATIONS[0] + "\nPRAGMA user_version = 1;")
+            raw.execute("INSERT INTO learners (id, name, created_at) VALUES (1, '高橋', 't')")
+            raw.execute("INSERT INTO sessions (id, learner_id, mode, started_at, updated_at) "
+                        "VALUES (1, 1, 'teacher', 't', 't')")
+            raw.execute("INSERT INTO assessments (session_id, subject, unit, score, rationale, raw_json, created_at) "
+                        "VALUES (1, '数学', '二次関数', 94, 'r', '{}', 't')")
+            raw.execute("INSERT INTO mastery VALUES (1, '数学', '二次関数', 94, 3, 't')")
+            raw.commit()
+            raw.close()
+
+            conn = connect(path)
+            self.addCleanup(conn.close)
+            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], len(MIGRATIONS))
+            row = conn.execute("SELECT score, method FROM assessments").fetchone()
+            self.assertEqual((row["score"], row["method"]), (94, "llm_score_v1"))  # 旧方式と分かる
+            self.assertEqual(conn.execute("SELECT score FROM mastery").fetchone()[0], 94)
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM problems").fetchone()[0], 0)
+
+            backup = sqlite3.connect(f"{path}.bak-v1")
+            self.addCleanup(backup.close)
+            self.assertEqual(backup.execute("PRAGMA user_version").fetchone()[0], 1)
+            self.assertEqual(backup.execute("SELECT COUNT(*) FROM assessments").fetchone()[0], 1)
+
+    def test_backup_never_overwrites(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = str(Path(d) / "tutor.db")
+            Path(f"{path}.bak-v1").write_text("old backup")
+            raw = sqlite3.connect(path)
+            raw.executescript(MIGRATIONS[0] + "\nPRAGMA user_version = 1;")
+            raw.close()
+            connect(path).close()
+            self.assertEqual(Path(f"{path}.bak-v1").read_text(), "old backup")
+            self.assertTrue(Path(f"{path}.bak-v1.1").exists())
+
     def test_newer_database_is_rejected(self):
         with tempfile.TemporaryDirectory() as d:
             path = str(Path(d) / "tutor.db")
@@ -101,7 +140,9 @@ class RepositoryTest(unittest.TestCase):
         self.assertEqual((m.subject, m.unit, m.score, m.attempts), ("数学", "二次関数", 64, 2))
         weak = self.repo.get_weaknesses(self.learner.id)
         self.assertEqual([(w.note, w.count) for w in weak], [("平方完成", 2), ("符号", 1)])
-        info = self.repo.list_sessions(self.learner.id)[0]
+        self.assertEqual(self.repo.get_session_topic(sid), ("数学", "二次関数"))
+        self.assertIsNone(self.repo.get_session_topic(self.repo.create_session(self.learner.id, "teacher")))
+        [info] = [i for i in self.repo.list_sessions(self.learner.id) if i.id == sid]
         self.assertEqual((info.subject, info.unit), ("数学", "二次関数"))
         count = self.repo.conn.execute("SELECT COUNT(*) FROM assessments").fetchone()[0]
         self.assertEqual(count, 2)
