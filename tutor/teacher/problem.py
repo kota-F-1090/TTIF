@@ -74,6 +74,8 @@ GENERATOR_PROMPT = """あなたは経験豊富な教材作成者です。学習�
   英文を日本語に訳す問題なら answer は日本語の訳文、日本語を英語にする問題なら answer は英文にする。
 - 数値の答えなら answer_type は "numeric" にし、numeric_values に答えの数値を順に入れる。
   それ以外は answer_type を "text" にし、numeric_values は空の配列にする。
+- 解が2つ以上ある問題(二次方程式など)では、answer にすべての解を書き(例: 「x = 2, 3」)、
+  numeric_values にもすべての解を入れる。問題文を作ったら、答えを式に代入して確かめる。
 - key_points には、正解と判断するために必要なポイントを1〜3個書く。
 - hints には、段階的なヒントを3つ書く(1つ目は考え方の方向、2つ目は最初の一歩、3つ目は答えの直前まで)。
   ヒントには答えそのものや答えの数値を絶対に書かない。
@@ -237,23 +239,50 @@ def verify_problem(backend: LLMBackend, problem: Problem, check_text: bool = Fal
             return None
         ok = check_text_answer(backend, problem)
         return resolve_text_answer(backend, problem) if ok is False else ok
+    values = _solve(backend, problem.question)
+    if values is None:
+        return None
+    if _same_values(values, problem.numeric_values):
+        return True
+    # 解が複数ある問題で、作問側が一部の解しか書かなかった場合(例: 正解「3」、解き直し「2, 3」)。
+    # もう一度解き直して同じ結果になれば、解き直しの答えを正解として採用する。
+    if len(values) > len(problem.numeric_values) and _covers(values, problem.numeric_values):
+        again = _solve(backend, problem.question)
+        if again is not None and _same_values(again, values):
+            problem.numeric_values = values
+            problem.answer = ", ".join(_format_number(v) for v in values)
+            return True
+    return False
+
+
+def _solve(backend: LLMBackend, question: str) -> list[float] | None:
     try:
         data = backend.chat_json(
-            [{"role": "system", "content": SOLVER_PROMPT}, {"role": "user", "content": problem.question}],
+            [{"role": "system", "content": SOLVER_PROMPT}, {"role": "user", "content": question}],
             SOLVER_SCHEMA, temperature=0,
         )
     except LLMError:
         return None
-    values = [float(v) for v in data.get("values") or [] if isinstance(v, (int, float)) and not isinstance(v, bool)]
-    if len(values) != len(problem.numeric_values):
-        return False
+    return [float(v) for v in data.get("values") or [] if isinstance(v, (int, float)) and not isinstance(v, bool)]
+
+
+def _covers(values: list[float], expected: list[float]) -> bool:
+    """expected の数値がすべて values に含まれるか(重複は1回ずつ数える)。"""
     remaining = list(values)
-    for expected in problem.numeric_values:
-        match = next((v for v in remaining if same_number(v, expected)), None)
+    for e in expected:
+        match = next((v for v in remaining if same_number(v, e)), None)
         if match is None:
             return False
         remaining.remove(match)
     return True
+
+
+def _same_values(values: list[float], expected: list[float]) -> bool:
+    return len(values) == len(expected) and _covers(values, expected)
+
+
+def _format_number(v: float) -> str:
+    return str(int(v)) if float(v).is_integer() else f"{v:g}"
 
 
 def generate_problem(backend: LLMBackend, *, topic: str, difficulty: int = 1, level_text: str = "",

@@ -18,7 +18,22 @@ export function unlockAudio(): void {
   }
 }
 
+/**
+ * 再読み込みした後は、スタートボタンを押さないまま時間になることがある。
+ * そのときも音が鳴るよう、画面のどこかを最初に触ったときに音の準備をしておく。
+ */
+export function unlockAudioOnNextInteraction(): void {
+  const unlock = () => {
+    unlockAudio()
+    window.removeEventListener('pointerdown', unlock)
+    window.removeEventListener('keydown', unlock)
+  }
+  window.addEventListener('pointerdown', unlock)
+  window.addEventListener('keydown', unlock)
+}
+
 export function playChime(): void {
+  if (!audioCtx) unlockAudio() // 一度も操作していない場合、ブラウザによっては鳴らない
   if (!audioCtx) return
   const ctx = audioCtx
   // ド・ミ・ソ を2回。やわらかく減衰させる

@@ -12,7 +12,7 @@ from app.services.tutor.evaluation import Evaluation
 
 # 1回の評価が理解度に与える影響の大きさ。
 # 新しい理解度 = 現在の理解度 × (1 - 重み) + 今回のスコア × 重み
-SOURCE_WEIGHTS = {"teach": 0.4, "review": 0.3}
+SOURCE_WEIGHTS = {"teach": 0.4, "review": 0.3, "drill": 0.4}
 # 似た苦手を同じものとみなす文字列の類似度（0〜1）
 SIMILARITY_THRESHOLD = 0.6
 # 苦手を「解決済み」にしてよい最低スコア
@@ -97,23 +97,11 @@ def apply_evaluation(
                 )
             )
         )
-        for text in ev.misconceptions:
-            match = next((w for w in existing if _similar(w.description, text)), None)
-            if match:
-                match.times_seen += 1
-                match.updated_at = now
-                result.repeated_weak_points.append(match.description)
-            else:
-                wp = WeakPoint(
-                    subject_id=subject_id,
-                    unit_id=unit.id if unit else None,
-                    description=text,
-                    source=source,
-                    source_message_id=message_id,
-                )
-                db.add(wp)
-                existing.append(wp)
-                result.new_weak_points.append(text)
+        _record_weak_points(
+            db, existing, ev.misconceptions, result,
+            subject_id=subject_id, unit_id=unit.id if unit else None,
+            source=source, message_id=message_id, now=now,
+        )
 
         if ev.score >= RESOLVE_MIN_SCORE and ev.resolved_weak_point_ids:
             for wp in db.scalars(select(WeakPoint).where(WeakPoint.id.in_(ev.resolved_weak_point_ids))):
@@ -121,6 +109,100 @@ def apply_evaluation(
                     wp.status = "resolved"
                     wp.resolved_at = now
                     result.resolved_weak_points.append(wp.description)
+
+    db.commit()
+    result.recorded = True
+    return result
+
+
+def _record_weak_points(
+    db: Session,
+    existing: list[WeakPoint],
+    texts: list[str],
+    result: ApplyResult,
+    *,
+    subject_id: int,
+    unit_id: int | None,
+    source: str,
+    message_id: int | None,
+    now: datetime,
+) -> None:
+    """苦手を記録する。似た苦手がすでにあれば、新しく作らず回数を増やす。"""
+    for text in texts:
+        match = next((w for w in existing if _similar(w.description, text)), None)
+        if match:
+            match.times_seen += 1
+            match.updated_at = now
+            result.repeated_weak_points.append(match.description)
+        else:
+            wp = WeakPoint(
+                subject_id=subject_id,
+                unit_id=unit_id,
+                description=text,
+                source=source,
+                source_message_id=message_id,
+            )
+            db.add(wp)
+            existing.append(wp)
+            result.new_weak_points.append(text)
+
+
+def apply_drill_result(
+    db: Session,
+    *,
+    score: float,
+    weight: float,
+    weaknesses: list[str],
+    subject_id: int | None,
+    unit_id: int | None,
+    message_id: int | None,
+) -> ApplyResult:
+    """出題モードで1問終わったときの点数(0〜100)を、単元の理解度と苦手分野に反映する。
+
+    weight は採点の確からしさ(1.0=高 〜 0.4=低)。低いほど理解度への影響を小さくする。
+    """
+    result = ApplyResult()
+    if subject_id is None:
+        result.note = "教科を選ぶと、理解度と苦手分野が記録されます。"
+        return result
+    now = datetime.now(timezone.utc)
+    low_confidence = weight < 0.5
+
+    unit = db.get(Unit, unit_id) if unit_id is not None else None
+    if unit is not None:
+        result.mastery_before = unit.mastery
+        unit.mastery = next_mastery(unit.mastery, score, SOURCE_WEIGHTS["drill"] * weight)
+        result.mastery_after = unit.mastery
+        db.add(
+            MasteryEvent(
+                unit_id=unit.id,
+                source="drill",
+                score=score,
+                mastery_after=unit.mastery,
+                confidence="low" if low_confidence else ("high" if weight >= 1.0 else "medium"),
+                message_id=message_id,
+            )
+        )
+    else:
+        result.note = "単元も選ぶと、単元ごとの理解度が記録されます。"
+
+    if weaknesses and low_confidence:
+        result.note = "採点の確かさが低いため、苦手分野は記録していません。"
+    elif weaknesses:
+        existing = list(
+            db.scalars(
+                select(WeakPoint).where(
+                    WeakPoint.subject_id == subject_id,
+                    WeakPoint.unit_id.is_(None) if unit is None else WeakPoint.unit_id == unit.id,
+                    WeakPoint.status == "open",
+                )
+            )
+        )
+        _record_weak_points(
+            db, existing, weaknesses, result,
+            subject_id=subject_id, unit_id=unit.id if unit else None,
+            source="drill", message_id=message_id, now=now,
+        )
 
     db.commit()
     result.recorded = True

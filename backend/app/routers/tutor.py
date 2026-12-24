@@ -16,6 +16,7 @@ from app.schemas.tutor import (
 )
 from app.services.llm.ollama_client import OllamaClient, get_llm_client
 from app.services.retrieval.base import Retriever, get_retriever
+from app.services.drill.service import DRILL_ACTIONS, run_drill_turn
 from app.services.tutor.chat import TurnRequest, run_turn
 
 router = APIRouter(tags=["tutor"])
@@ -101,7 +102,22 @@ async def send_message(
     # ストリーミングを始める前に、入力の誤りはふつうの HTTP エラーとして返す
     _get_conversation(db, conversation_id)
     _validate_topic(db, body.subject_id, body.unit_id)
-    if body.action and body.mode != "hint":
+    if body.mode == "drill":
+        if body.action is not None and body.action not in DRILL_ACTIONS:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "出題モードでは使えない操作です")
+        return StreamingResponse(
+            run_drill_turn(
+                conversation_id,
+                content=body.content,
+                action=body.action,
+                subject_id=body.subject_id,
+                unit_id=body.unit_id,
+                llm=llm,
+            ),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+    if body.action and (body.mode != "hint" or body.action in DRILL_ACTIONS):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "ヒント操作はヒントモードでのみ使えます")
 
     req = TurnRequest(

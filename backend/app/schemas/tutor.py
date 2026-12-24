@@ -6,8 +6,10 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.schemas.common import UTCDateTime
 
-TutorMode = Literal["question", "explain", "review", "teach", "hint"]
+TutorMode = Literal["question", "explain", "review", "teach", "hint", "drill"]
 HintAction = Literal["next_hint", "reveal"]
+# 出題モードのボタン操作：ヒント / 解答を見る / 次の問題 / 採点に異議
+DrillAction = Literal["hint", "answer", "next", "dispute"]
 
 
 class ConversationCreate(BaseModel):
@@ -52,7 +54,7 @@ class SendMessage(BaseModel):
     mode: TutorMode
     subject_id: int | None = None
     unit_id: int | None = None
-    action: HintAction | None = None  # ヒントモードのボタン操作
+    action: HintAction | DrillAction | None = None  # ヒント・出題モードのボタン操作
 
     @field_validator("content", mode="before")
     @classmethod

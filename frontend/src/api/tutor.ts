@@ -33,8 +33,25 @@ export interface Evaluation {
   error?: string
 }
 
+/** 出題モードのボタン操作：ヒント / 解答を見る / 次の問題 / 採点に異議 */
+export type DrillAction = 'hint' | 'answer' | 'next' | 'dispute'
+export type SendAction = 'next_hint' | 'reveal' | DrillAction
+
+export interface DrillState {
+  session_id: number
+  problem_open: boolean
+  hints_left: number
+  has_topic: boolean
+  can_dispute: boolean
+  verdict?: 'correct' | 'partial' | 'incorrect' | 'dont_know' | 'off_topic' | 'unclear' | 'ungraded'
+  confidence?: 'high' | 'medium' | 'low'
+  problem_score?: number
+  result?: EvaluationResult
+}
+
 export interface MessageMeta {
-  action?: 'next_hint' | 'reveal'
+  action?: SendAction
+  drill?: DrillState
   hint_stage?: number
   evaluation?: Evaluation
   interrupted?: boolean
@@ -87,7 +104,7 @@ export interface SendBody {
   mode: TutorMode
   subject_id: number | null
   unit_id: number | null
-  action?: 'next_hint' | 'reveal'
+  action?: SendAction
 }
 
 /** サーバーから届くイベントの種類 */

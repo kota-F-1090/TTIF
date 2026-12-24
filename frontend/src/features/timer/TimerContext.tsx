@@ -8,7 +8,7 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { formatClock } from '../../api/study'
-import { playChime, showNotification, unlockAudio } from './alerts'
+import { playChime, showNotification, unlockAudio, unlockAudioOnNextInteraction } from './alerts'
 
 const STORAGE_KEY = 'ttif.timer.v1'
 
@@ -94,6 +94,11 @@ export function TimerProvider({ children }: { children: ReactNode }) {
       document.removeEventListener('visibilitychange', onVisible)
     }
   }, [running])
+
+  // 再読み込みでタイマーを復元したときは、最初の操作で音の準備をする（時間になったら鳴るように）
+  useEffect(() => {
+    if (load()) unlockAudioOnNextInteraction()
+  }, [])
 
   // 別のタブでタイマーを操作したら、こちらにも反映する
   useEffect(() => {

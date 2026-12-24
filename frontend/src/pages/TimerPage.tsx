@@ -18,6 +18,8 @@ import s from './pages.module.css'
 import tm from './TimerPage.module.css'
 
 const PRESETS = [25, 50, 60]
+// 自由設定の上限（taniuchi ブランチのタイマーと同じ 1〜300分）
+const MAX_MINUTES = 300
 
 // 計画の「始める」から渡される情報
 type IncomingTask = {
@@ -56,7 +58,13 @@ export function TimerPage() {
           </Notice>
         )}
         <Card>
-          {!timer.session && <SetupView subjects={subjects.data ?? []} onStart={() => setSaved(null)} />}
+          {!timer.session && (
+            <SetupView
+              subjects={subjects.data ?? []}
+              onStart={() => setSaved(null)}
+              onSubjectAdded={() => void subjects.reload()}
+            />
+          )}
           {timer.session && timer.session.phase !== 'finished' && (
             <RunningView subject={subjectOf.get(timer.session.subjectId ?? -1)} />
           )}
@@ -79,7 +87,15 @@ export function TimerPage() {
 
 /* ---------------- 準備（教科と時間を選ぶ） ---------------- */
 
-function SetupView({ subjects, onStart }: { subjects: Subject[]; onStart: () => void }) {
+function SetupView({
+  subjects,
+  onStart,
+  onSubjectAdded,
+}: {
+  subjects: Subject[]
+  onStart: () => void
+  onSubjectAdded: () => void
+}) {
   const location = useLocation()
   const incoming = location.state as IncomingTask
   const navigate = useNavigate()
@@ -95,6 +111,22 @@ function SetupView({ subjects, onStart }: { subjects: Subject[]; onStart: () => 
   useEffect(() => {
     if (incoming) navigate(location.pathname, { replace: true, state: null })
   }, [incoming, navigate, location.pathname])
+
+  const [addError, setAddError] = useState<string | null>(null)
+
+  // 設定画面に行かなくても、ここで教科を追加できる（taniuchi ブランチのタイマーにあった機能）
+  const addSubject = async () => {
+    const name = window.prompt('追加する教科の名前（30文字まで）')?.trim()
+    if (!name) return
+    setAddError(null)
+    try {
+      const created = await subjectsApi.create({ name, color: 'pink' })
+      onSubjectAdded()
+      setSubjectId(created.id)
+    } catch (e) {
+      setAddError(errorMessage(e))
+    }
+  }
 
   const start = async () => {
     timer.start({
@@ -146,6 +178,12 @@ function SetupView({ subjects, onStart }: { subjects: Subject[]; onStart: () => 
               </option>
             ))}
           </select>
+          {!task && (
+            <button type="button" className={tm.linkBtn} onClick={() => void addSubject()}>
+              ＋ 教科を追加
+            </button>
+          )}
+          {addError && <Notice tone="error">{addError}</Notice>}
         </div>
 
         <div>
@@ -165,10 +203,10 @@ function SetupView({ subjects, onStart }: { subjects: Subject[]; onStart: () => 
               <input
                 type="number"
                 min={1}
-                max={240}
+                max={MAX_MINUTES}
                 className="input"
                 value={minutes}
-                onChange={(e) => setMinutes(Math.min(240, Math.max(1, Number(e.target.value) || 1)))}
+                onChange={(e) => setMinutes(Math.min(MAX_MINUTES, Math.max(1, Number(e.target.value) || 1)))}
                 aria-label="時間（分）"
               />
               <span className="muted">分</span>

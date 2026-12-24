@@ -138,6 +138,23 @@ class ProblemTest(unittest.TestCase):
         self.assertIsNone(verify_problem(FakeBackend(json_replies=[LLMError("x")]), p))
         self.assertIsNone(verify_problem(FakeBackend(), problem("grammar")))  # 既定では文章問題は検証しない
 
+    def test_verify_repairs_partial_answer(self):
+        """作問側が解の一部しか書かなかった場合(実機で出た「3」のみ)、2回の解き直しが一致すれば補う。"""
+        p = problem("quadratic")
+        p.answer, p.numeric_values = "2", [2.0]
+        backend = FakeBackend(json_replies=[{"values": [2, -1]}, {"values": [-1, 2]}])
+        self.assertTrue(verify_problem(backend, p))
+        self.assertEqual(sorted(p.numeric_values), [-1.0, 2.0])
+        self.assertEqual(p.answer, "2, -1")
+
+    def test_verify_does_not_repair_when_resolves_disagree(self):
+        p = problem("quadratic")
+        p.answer, p.numeric_values = "2", [2.0]
+        self.assertFalse(verify_problem(FakeBackend(json_replies=[{"values": [2, -1]}, {"values": [2, 5]}]), p))
+        self.assertEqual(p.numeric_values, [2.0])  # 正解は書き換えない
+        # 解き直しが作問側の値を含まない(食い違う)ときは、2回目を呼ばずに不一致とする
+        self.assertFalse(verify_problem(FakeBackend(json_replies=[{"values": [3, 4]}]), p))
+
     def test_check_text_answer(self):
         bad = problem("reading")
         bad.answer = "the meaning of the sentence is expressed in Japanese"  # 実機で出た壊れた正解

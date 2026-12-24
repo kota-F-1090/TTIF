@@ -4,7 +4,7 @@
  * モードを増やすときは、こことサーバー側の両方に1件ずつ追加する。
  */
 
-export type TutorMode = 'question' | 'explain' | 'review' | 'teach' | 'hint'
+export type TutorMode = 'question' | 'explain' | 'review' | 'teach' | 'hint' | 'drill'
 
 export interface ModeInfo {
   id: TutorMode
@@ -59,6 +59,18 @@ export const TUTOR_MODES: ModeInfo[] = [
     description: 'すぐに答えを教えず、段階的にヒントを出します。自力で解く力をつけたいときに。',
     placeholder: '解きたい問題を貼ってください',
     guide: ['ヒントは3段階。必要な分だけ出せます', 'どうしても解けないときは解答を表示できます'],
+  },
+  {
+    id: 'drill',
+    label: '出題',
+    short: 'AIが問題を出して採点',
+    description: 'AIが問題を出し、あなたの答えを採点します。正解はすぐには見せず、ヒントで自力の正解へ導きます。',
+    placeholder: '例：二次方程式の練習をしたい（問題が出たら答えを入力）',
+    guide: [
+      '学びたい内容を送ると問題が出ます。教科・単元を選ぶと理解度が記録されます',
+      '答えは数字や文章でそのまま入力。「分からない」と送るとヒントが出ます',
+      '問題ごとに点数をつけ、間違えたところは苦手分野に記録します',
+    ],
   },
 ]
 

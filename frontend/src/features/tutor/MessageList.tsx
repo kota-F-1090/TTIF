@@ -3,7 +3,7 @@
  * 先生・添削モードでは「評価カード → 解説」の順に表示する（サーバーもこの順で処理している）。
  */
 import { useEffect, useRef, type ReactNode } from 'react'
-import type { ChatMessage, Evaluation } from '../../api/tutor'
+import type { ChatMessage, Evaluation, EvaluationResult } from '../../api/tutor'
 import { SparkleIcon } from '../../components/icons'
 import { EvaluatingCard, EvaluationCard } from './EvaluationCard'
 import { Markdown } from './Markdown'
@@ -20,6 +20,23 @@ function Typing() {
       <i />
     </span>
   )
+}
+
+/** 出題モードで1問終わったときの記録（理解度の変化・新しい苦手） */
+function DrillResult({ result }: { result: EvaluationResult }) {
+  const parts: string[] = []
+  if (result.mastery_after !== null) {
+    parts.push(
+      result.mastery_before === null
+        ? `単元の理解度 ${Math.round(result.mastery_after)}点`
+        : `単元の理解度 ${Math.round(result.mastery_before)} → ${Math.round(result.mastery_after)}点`,
+    )
+  }
+  const weak = [...result.new_weak_points, ...result.repeated_weak_points]
+  if (weak.length) parts.push(`苦手に記録：${weak.join('、')}`)
+  if (result.note) parts.push(result.note)
+  if (!parts.length) return null
+  return <span className={s.hintTag}>{parts.join(' ／ ')}</span>
 }
 
 export function MessageList({
@@ -57,6 +74,7 @@ export function MessageList({
             <div className={s.aiBody}>
               {m.meta.evaluation && <EvaluationCard evaluation={m.meta.evaluation} />}
               {m.meta.hint_stage && <span className={s.hintTag}>{HINT_LABEL[m.meta.hint_stage]}</span>}
+              {m.meta.drill?.result && <DrillResult result={m.meta.drill.result} />}
               <div className={`${s.bubble} ${s.aiBubble}`}>
                 <Markdown>{m.content}</Markdown>
                 {m.meta.interrupted && <p className={s.inlineNote}>（途中で停止しました）</p>}

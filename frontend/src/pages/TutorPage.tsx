@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useState, type KeyboardEvent } from 'r
 import { Link, useLocation } from 'react-router-dom'
 import { errorMessage } from '../api/client'
 import { subjectsApi } from '../api/endpoints'
-import { tutorApi } from '../api/tutor'
+import { tutorApi, type SendAction } from '../api/tutor'
 import { HistoryIcon, SendIcon, SparkleIcon } from '../components/icons'
 import { Button, Notice } from '../components/ui'
 import { ConversationList } from '../features/tutor/ConversationList'
@@ -86,7 +86,7 @@ export function TutorPage() {
     }
   }
 
-  const submit = async (content: string, action?: 'next_hint' | 'reveal') => {
+  const submit = async (content: string, action?: SendAction) => {
     const text = content.trim()
     if (!text || chat.sending) return
     if (!action) setDraft('')
@@ -121,6 +121,10 @@ export function TutorPage() {
   const last = chat.messages[chat.messages.length - 1]
   const lastStage = last?.role === 'assistant' && last.mode === 'hint' ? last.meta.hint_stage : undefined
   const showHintActions = mode === 'hint' && !chat.sending && lastStage !== undefined && lastStage < 4
+
+  // 出題モード：直前の AI の返答の状態に合わせて「ヒント」「解答を見る」「次の問題」「採点に異議」を出す
+  const drill = last?.role === 'assistant' && last.mode === 'drill' ? last.meta.drill : undefined
+  const showDrillActions = mode === 'drill' && !chat.sending && drill !== undefined
 
   const llmProblem =
     !llm.loading && (!llm.status ? 'サーバーに接続できません。' : !llm.status.connected ? llm.status.error : !llm.status.model_available ? `モデル「${llm.status.model}」がインストールされていません。` : null)
@@ -233,7 +237,7 @@ export function TutorPage() {
               streamingText={chat.streamingText}
               liveEvaluation={chat.liveEvaluation}
               footer={
-                showHintActions && (
+                showHintActions ? (
                   <div className={tt.hintActions}>
                     <Button variant="secondary" size="sm" onClick={() => void submit('次のヒントをください', 'next_hint')}>
                       次のヒント
@@ -242,6 +246,35 @@ export function TutorPage() {
                       答えを見る
                     </Button>
                   </div>
+                ) : (
+                  showDrillActions && (
+                    <div className={tt.hintActions}>
+                      {drill.problem_open && drill.hints_left > 0 && (
+                        <Button variant="secondary" size="sm" onClick={() => void submit('ヒントをください', 'hint')}>
+                          ヒント（残り{drill.hints_left}）
+                        </Button>
+                      )}
+                      {drill.problem_open && (
+                        <Button variant="ghost" size="sm" onClick={() => void submit('解答を見せてください', 'answer')}>
+                          解答を見る
+                        </Button>
+                      )}
+                      {drill.has_topic && (
+                        <Button variant="ghost" size="sm" onClick={() => void submit('次の問題をください', 'next')}>
+                          {drill.problem_open ? '別の問題' : '次の問題'}
+                        </Button>
+                      )}
+                      {drill.can_dispute && drill.verdict && drill.verdict !== 'correct' && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => void submit('今の採点はおかしいと思います', 'dispute')}
+                        >
+                          採点に異議
+                        </Button>
+                      )}
+                    </div>
+                  )
                 )
               }
             />

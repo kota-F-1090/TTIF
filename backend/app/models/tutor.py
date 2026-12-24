@@ -8,7 +8,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, utcnow
 
-TUTOR_MODES = ("question", "explain", "review", "teach", "hint")
+TUTOR_MODES = ("question", "explain", "review", "teach", "hint", "drill")
 
 
 class Conversation(Base):
